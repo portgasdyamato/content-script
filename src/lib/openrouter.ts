@@ -15,13 +15,27 @@ const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const OPENROUTER_IMAGES_URL = "https://openrouter.ai/api/v1/images";
 
 const FREE_VISION_FALLBACKS = [
-  "nvidia/nemotron-3.5-super-vl:free",
   "google/gemma-4-26b-a4b-it:free",
-  "google/gemma-4-31b-it:free",
-  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
   "particle-ai/particle-1:free",
-  "openrouter/free",
+  "google/gemma-4-31b-it:free",
 ];
+
+const FREE_TEXT_FALLBACKS = [
+  "nvidia/nemotron-3.5-lightning:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "particle-ai/particle-1:free",
+  "z-ai/glm-5.3:free",
+  "nvidia/nemotron-3-ultra-550b-a55b:free",
+  "google/gemma-4-31b-it:free",
+];
+
+function messagesContainImages(
+  messages: Array<{ role: string; content: MessageContent }>
+): boolean {
+  return messages.some(
+    (m) => Array.isArray(m.content) && m.content.some((part) => part.type === "image_url")
+  );
+}
 
 interface ContentPartText {
   type: "text";
@@ -53,16 +67,23 @@ async function callOpenRouter(params: {
     );
   }
 
+  const isFreeModel = params.model.endsWith(":free") || params.model === "openrouter/free";
+  const hasImages = messagesContainImages(params.messages);
+  const fallbackPool = hasImages ? FREE_VISION_FALLBACKS : FREE_TEXT_FALLBACKS;
+
   const body: Record<string, unknown> = {
     model: params.model,
     messages: params.messages,
     max_tokens: params.maxTokens ?? 2000,
   };
 
+  if (params.model === "nvidia/nemotron-3.5-lightning:free") {
+    body.reasoning = { enabled: false };
+  }
   if (typeof params.temperature === "number") {
     body.temperature = params.temperature;
   }
-  if (params.jsonMode && !params.model.endsWith(":free") && params.model !== "openrouter/free") {
+  if (params.jsonMode && !isFreeModel) {
     body.response_format = { type: "json_object" };
   }
   if (params.modalities) {
@@ -72,18 +93,36 @@ async function callOpenRouter(params: {
     body.image_config = params.imageConfig;
   }
 
-  const response = await fetch(OPENROUTER_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${params.apiKey}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": "http://localhost:3000",
-      "X-Title": "Storyframe Picture Book Studio",
-    },
-    body: JSON.stringify(body),
-  });
+  let response: Response;
+  let text: string;
+  try {
+    response = await fetch(OPENROUTER_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "http://localhost:3000",
+        "X-Title": "Storyframe Picture Book Studio",
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(45_000),
+    });
+    text = await response.text();
+  } catch (fetchErr: any) {
+    if (isFreeModel && !params.modalities) {
+      const tried = new Set([...(params._triedModels || []), params.model]);
+      const nextFallback = fallbackPool.find((m) => !tried.has(m));
+      if (nextFallback) {
+        return callOpenRouter({
+          ...params,
+          model: nextFallback,
+          _triedModels: Array.from(tried),
+        });
+      }
+    }
+    throw new Error(`OpenRouter request timed out or failed: ${fetchErr?.message || "Network error"}`);
+  }
 
-  const text = await response.text();
   let json: any;
   try {
     json = JSON.parse(text);
@@ -110,12 +149,11 @@ async function callOpenRouter(params: {
       }
     }
 
-    // Auto-failover across free vision models when a free provider returns 429 / 502 / 503
-    const isFreeModel = params.model.endsWith(":free") || params.model === "openrouter/free";
+    // Auto-failover across free models when a free provider returns 429 / 502 / 503
     const isTransientProviderError = [429, 502, 503, 504].includes(response.status);
     if (isFreeModel && isTransientProviderError && !params.modalities) {
       const tried = new Set([...(params._triedModels || []), params.model]);
-      const nextFallback = FREE_VISION_FALLBACKS.find((m) => !tried.has(m));
+      const nextFallback = fallbackPool.find((m) => !tried.has(m));
       if (nextFallback) {
         return callOpenRouter({
           ...params,
@@ -126,6 +164,24 @@ async function callOpenRouter(params: {
     }
 
     throw new Error(`OpenRouter error (${response.status}): ${errMsg}`);
+  }
+
+  // If a free model returns an empty content string, fail over to the next free model
+  const msgContent = json?.choices?.[0]?.message?.content;
+  if (
+    isFreeModel &&
+    !params.modalities &&
+    (typeof msgContent !== "string" || !msgContent.trim())
+  ) {
+    const tried = new Set([...(params._triedModels || []), params.model]);
+    const nextFallback = fallbackPool.find((m) => !tried.has(m));
+    if (nextFallback) {
+      return callOpenRouter({
+        ...params,
+        model: nextFallback,
+        _triedModels: Array.from(tried),
+      });
+    }
   }
 
   return json;
@@ -337,11 +393,14 @@ export async function generateChapterPrompts(params: {
   beatCount?: number;
   aspectRatio: string;
 }): Promise<FrameBeat[]> {
-  const imageParts = await buildPageImageParts(params.chapter.referencePages, 3);
+  // Only send reference page images if we don't have digitized text yet;
+  // sending multi-MB images alongside digitized rhymes slows down and rate-limits free vision models.
+  const needsImages = !params.chapter.digitizedContent;
+  const imageParts = needsImages ? await buildPageImageParts(params.chapter.referencePages, 2) : [];
 
   const styleContext = params.project.styleBible
     ? JSON.stringify(params.project.styleBible, null, 2)
-    : "No Style Bible decoded yet — infer exact style directly from the attached reference pages.";
+    : "No Style Bible decoded yet — describe a warm, consistent hand-illustrated picture-book style matching the chapter's visual cues.";
 
   const storyContext = params.chapter.digitizedContent
     ? JSON.stringify(params.chapter.digitizedContent, null, 2)
@@ -350,15 +409,15 @@ export async function generateChapterPrompts(params: {
   const targetBeatsInstruction =
     params.beatCount && params.beatCount > 0
       ? `Produce exactly ${params.beatCount} sequential frame beats covering the entire chapter.`
-      : "Produce 1 frame beat per rhyme stanza or major visual beat (typically 4 to 8 beats covering the entire chapter).";
+      : "Produce 1 frame beat per rhyme stanza or major visual beat (4 to 6 beats covering the entire chapter).";
 
   const systemPrompt = `You are a senior storyboard director and AI prompt engineer specializing in converting classic picture books into animated story videos while keeping the book's art style 1-to-1.
 
-For EVERY beat in the chapter, you must generate:
-1. "framePromptTemplate": A rich, production-ready still-image generation prompt that describes exact composition, character placement, pose, expression, background elements, lighting, AND explicitly references the book's exact art medium, linework, texture, and palette. Include 3-5 editable {{placeholder}} tokens (like {{character_pose}}, {{facial_expression}}, {{lighting_accent}}, {{background_detail}}).
-2. "scenePromptTemplate": A detailed video/scene generation prompt (for Runway / Kling / Veo / Sora / Luma) describing subtle picture-book animation: character micro-movements, camera motion ({{camera_move}}), environmental motion (leaves, dust motes, water ripples, cloth), pacing synced to the rhyme, while preserving the 2D illustrated aesthetic (never morphing into 3D).
-3. "transitionPromptTemplate": A seamless transition prompt bridging THIS frame/scene into the NEXT frame/scene (specify visual bridge, camera continuity, morph/pan/match-cut/page-turn/dissolve, and how art texture carries across the cut). For the final beat, write a gentle chapter-closing transition (e.g. slow pull-back or warm fade to paper texture).
-4. "placeholders": A JSON object mapping EVERY {{placeholder_name}} used in the three templates to a concrete, vivid default value.
+For EVERY beat in the chapter, generate concise, production-ready prompts (2-3 vivid sentences each):
+1. "framePromptTemplate": Still-image generation prompt describing composition, character placement, pose, expression, background, lighting, and the book's exact art style. Include 3-4 editable {{placeholder}} tokens (like {{character_pose}}, {{lighting_accent}}, {{background_detail}}).
+2. "scenePromptTemplate": Video/scene generation prompt (for Runway / Kling / Veo / Sora) describing subtle 2D picture-book animation: character micro-movements, camera motion ({{camera_move}}), environmental motion, synced to the rhyme.
+3. "transitionPromptTemplate": Seamless transition prompt bridging THIS frame into the NEXT frame (visual bridge, camera continuity, dissolve/pan/match-cut/page-turn). For the final beat, write a warm chapter-closing transition.
+4. "placeholders": JSON object mapping EVERY {{placeholder_name}} used to a vivid default value.
 
 Return ONLY valid JSON:
 {
@@ -381,10 +440,12 @@ Return ONLY valid JSON:
   ]
 }`;
 
-  const userParts: Array<ContentPartText | ContentPartImage> = [
-    {
-      type: "text",
-      text: `Book: "${params.project.title}" | Chapter ${params.chapter.number}: "${params.chapter.title}"
+  const userContent: MessageContent =
+    imageParts.length > 0
+      ? [
+          {
+            type: "text",
+            text: `Book: "${params.project.title}" | Chapter ${params.chapter.number}: "${params.chapter.title}"
 Target Aspect Ratio: ${params.aspectRatio}
 ${targetBeatsInstruction}
 
@@ -393,19 +454,28 @@ ${styleContext}
 
 --- DIGITIZED STORYLINE & RHYMES ---
 ${storyContext}`,
-    },
-    ...imageParts,
-  ];
+          },
+          ...imageParts,
+        ]
+      : `Book: "${params.project.title}" | Chapter ${params.chapter.number}: "${params.chapter.title}"
+Target Aspect Ratio: ${params.aspectRatio}
+${targetBeatsInstruction}
+
+--- ART STYLE BIBLE ---
+${styleContext}
+
+--- DIGITIZED STORYLINE & RHYMES ---
+${storyContext}`;
 
   const data = await callOpenRouter({
     apiKey: params.apiKey,
     model: params.model,
     messages: [
       { role: "system", content: systemPrompt },
-      { role: "user", content: userParts },
+      { role: "user", content: userContent },
     ],
-    temperature: 0.45,
-    maxTokens: 2200,
+    temperature: 0.4,
+    maxTokens: 4096,
     jsonMode: true,
   });
 

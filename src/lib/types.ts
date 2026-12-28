@@ -144,16 +144,16 @@ export interface DatabaseSchema {
   projects: BookProject[];
 }
 
-export const DEFAULT_VISION_MODEL = "google/gemma-4-31b-it:free";
+export const DEFAULT_VISION_MODEL = "google/gemma-4-26b-a4b-it:free";
 export const DEFAULT_IMAGE_MODEL = "google/gemini-3.1-flash-lite-image";
 export const DEFAULT_ASPECT_RATIO = "16:9";
 
 export const RECOMMENDED_VISION_MODELS = [
+  { id: "google/gemma-4-26b-a4b-it:free", label: "Gemma 4 26B Vision (Free — Fast & Reliable)" },
+  { id: "particle-ai/particle-1:free", label: "Particle 1 Vision (Free — Fast JSON)" },
   { id: "google/gemma-4-31b-it:free", label: "Gemma 4 31B Vision (Free — $0 credits)" },
-  { id: "nvidia/nemotron-3.5-super-vl:free", label: "Nemotron 3.5 Super VL (Free — $0 credits)" },
   { id: "deepseek/deepseek-v4.1-flash-1214", label: "DeepSeek V4.1 Flash (Ultra-Low Cost Vision)" },
   { id: "google/gemini-3.8-flash", label: "Gemini 3.8 Flash (Paid — Fast Vision)" },
-  { id: "google/gemini-3.1-pro-preview", label: "Gemini 3.1 Pro Preview (Paid — Deep Analysis)" },
 ];
 
 export const RECOMMENDED_IMAGE_MODELS = [
