@@ -61,16 +61,28 @@ export async function getProject(projectId: string): Promise<BookProject | null>
   return db.projects.find((p) => p.id === projectId) ?? null;
 }
 
+const RETIRED_VISION_MODELS = new Set([
+  "google/gemini-2.5-flash",
+  "google/gemini-2.5-pro",
+]);
+
+const RETIRED_IMAGE_MODELS = new Set([
+  "google/gemini-2.5-flash-image-preview",
+  "openai/gpt-image-1",
+]);
+
 export async function readSettings(): Promise<AppSettings> {
   await ensureDir(DATA_DIR);
   const envKey = process.env.OPENROUTER_API_KEY?.trim() || "";
   try {
     const raw = await fs.readFile(SETTINGS_PATH, "utf8");
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
+    const rawVision = parsed.visionModel?.trim() || DEFAULT_VISION_MODEL;
+    const rawImage = parsed.imageModel?.trim() || DEFAULT_IMAGE_MODEL;
     return {
       openRouterApiKey: parsed.openRouterApiKey?.trim() || envKey,
-      visionModel: parsed.visionModel?.trim() || DEFAULT_VISION_MODEL,
-      imageModel: parsed.imageModel?.trim() || DEFAULT_IMAGE_MODEL,
+      visionModel: RETIRED_VISION_MODELS.has(rawVision) ? DEFAULT_VISION_MODEL : rawVision,
+      imageModel: RETIRED_IMAGE_MODELS.has(rawImage) ? DEFAULT_IMAGE_MODEL : rawImage,
       defaultAspectRatio: parsed.defaultAspectRatio?.trim() || DEFAULT_ASPECT_RATIO,
     };
   } catch {

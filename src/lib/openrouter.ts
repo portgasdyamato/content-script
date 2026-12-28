@@ -425,7 +425,7 @@ ${fullPrompt}`,
   if (!imageSource) {
     const textReply = typeof message?.content === "string" ? message.content.slice(0, 200) : "";
     throw new Error(
-      `Model "${params.model}" did not return an image. Make sure an image-capable OpenRouter model (e.g. google/gemini-2.5-flash-image-preview) is selected in Settings. ${
+      `Model "${params.model}" did not return an image. Make sure an image-capable OpenRouter model (e.g. google/gemini-3.1-flash-image or google/gemini-nano-banana-3) is selected in Settings. ${
         textReply ? `Model said: ${textReply}` : ""
       }`
     );

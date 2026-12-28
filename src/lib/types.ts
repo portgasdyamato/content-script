@@ -144,21 +144,22 @@ export interface DatabaseSchema {
   projects: BookProject[];
 }
 
-export const DEFAULT_VISION_MODEL = "google/gemini-2.5-flash";
-export const DEFAULT_IMAGE_MODEL = "google/gemini-2.5-flash-image-preview";
+export const DEFAULT_VISION_MODEL = "google/gemini-3.8-flash";
+export const DEFAULT_IMAGE_MODEL = "google/gemini-3.1-flash-image";
 export const DEFAULT_ASPECT_RATIO = "16:9";
 
 export const RECOMMENDED_VISION_MODELS = [
-  { id: "google/gemini-2.5-flash", label: "Gemini 2.5 Flash (Fast & Accurate Vision)" },
-  { id: "google/gemini-2.5-pro", label: "Gemini 2.5 Pro (Deep Style Analysis)" },
-  { id: "openai/gpt-4o", label: "OpenAI GPT-4o (Multimodal Vision)" },
-  { id: "anthropic/claude-sonnet-4", label: "Claude Sonnet 4 (Nuanced Writing & Vision)" },
+  { id: "google/gemini-3.8-flash", label: "Gemini 3.8 Flash (Fast & Accurate Vision)" },
+  { id: "google/gemini-3.5-flash", label: "Gemini 3.5 Flash (Balanced Vision)" },
+  { id: "google/gemini-3.1-pro-preview", label: "Gemini 3.1 Pro Preview (Deep Style Analysis)" },
+  { id: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6 (Nuanced Writing & Vision)" },
 ];
 
 export const RECOMMENDED_IMAGE_MODELS = [
-  { id: "google/gemini-2.5-flash-image-preview", label: "Gemini 2.5 Flash Image (Nano Banana — 1-to-1 Style Lock)" },
-  { id: "google/gemini-3-pro-image-preview", label: "Gemini 3 Pro Image (High-Detail Style Lock)" },
-  { id: "openai/gpt-image-1", label: "OpenAI GPT Image 1" },
+  { id: "google/gemini-3.1-flash-image", label: "Gemini 3.1 Flash Image (Fast 1-to-1 Style Lock)" },
+  { id: "google/gemini-nano-banana-3", label: "Gemini Nano Banana 3 (Flagship 1-to-1 Style Lock)" },
+  { id: "google/gemini-3-pro-image", label: "Gemini 3 Pro Image (High-Detail Style Lock)" },
+  { id: "openai/gpt-5.4-image-2", label: "OpenAI GPT 5.4 Image 2" },
 ];
 
 export const ASPECT_RATIOS = ["16:9", "4:3", "3:2", "1:1", "9:16", "2:3"];
