@@ -13,6 +13,15 @@ import { buildFullFrameGenerationPrompt } from "./prompts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
+const FREE_VISION_FALLBACKS = [
+  "nvidia/nemotron-3.5-super-vl:free",
+  "google/gemma-4-26b-a4b-it:free",
+  "google/gemma-4-31b-it:free",
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+  "particle-ai/particle-1:free",
+  "openrouter/free",
+];
+
 interface ContentPartText {
   type: "text";
   text: string;
@@ -35,6 +44,7 @@ async function callOpenRouter(params: {
   modalities?: string[];
   imageConfig?: Record<string, string>;
   _retried402?: boolean;
+  _triedModels?: string[];
 }): Promise<any> {
   if (!params.apiKey) {
     throw new Error(
@@ -51,7 +61,7 @@ async function callOpenRouter(params: {
   if (typeof params.temperature === "number") {
     body.temperature = params.temperature;
   }
-  if (params.jsonMode && !params.model.endsWith(":free")) {
+  if (params.jsonMode && !params.model.endsWith(":free") && params.model !== "openrouter/free") {
     body.response_format = { type: "json_object" };
   }
   if (params.modalities) {
@@ -82,6 +92,8 @@ async function callOpenRouter(params: {
 
   if (!response.ok) {
     const errMsg = String(json?.error?.message || json?.message || text.slice(0, 300));
+
+    // Auto-cap max_tokens on 402 if OpenRouter tells us the affordable token limit
     if (response.status === 402 && !params._retried402) {
       const affordMatch = errMsg.match(/can only afford\s+(\d+)/i);
       if (affordMatch) {
@@ -96,6 +108,22 @@ async function callOpenRouter(params: {
         }
       }
     }
+
+    // Auto-failover across free vision models when a free provider returns 429 / 502 / 503
+    const isFreeModel = params.model.endsWith(":free") || params.model === "openrouter/free";
+    const isTransientProviderError = [429, 502, 503, 504].includes(response.status);
+    if (isFreeModel && isTransientProviderError && !params.modalities) {
+      const tried = new Set([...(params._triedModels || []), params.model]);
+      const nextFallback = FREE_VISION_FALLBACKS.find((m) => !tried.has(m));
+      if (nextFallback) {
+        return callOpenRouter({
+          ...params,
+          model: nextFallback,
+          _triedModels: Array.from(tried),
+        });
+      }
+    }
+
     throw new Error(`OpenRouter error (${response.status}): ${errMsg}`);
   }
 
