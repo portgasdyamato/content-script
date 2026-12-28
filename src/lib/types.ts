@@ -157,9 +157,12 @@ export const RECOMMENDED_VISION_MODELS = [
 ];
 
 export const RECOMMENDED_IMAGE_MODELS = [
-  { id: "google/gemini-3.1-flash-lite-image", label: "Gemini 3.1 Flash Lite Image (Lowest-Cost 1-to-1)" },
-  { id: "google/gemini-2.5-flash-image", label: "Gemini 2.5 Flash Image (Low-Cost 1-to-1)" },
-  { id: "google/gemini-3.1-flash-image", label: "Gemini 3.1 Flash Image (Balanced 1-to-1)" },
+  { id: "black-forest-labs/flux-3-1-image", label: "FLUX 3.1 Image (Up to 10 Ref Images — 1-to-1 Lock)" },
+  { id: "black-forest-labs/flux.2-klein-4b", label: "FLUX.2 Klein 4B (Fast & Economical Ref Gen)" },
+  { id: "qwen/qwen-image-3", label: "Qwen Image 3 (Detailed 2D Storybook & Text)" },
+  { id: "qwen/qwen-image-2.1-turbo", label: "Qwen Image 2.1 Turbo (Fast 2D Illustration)" },
+  { id: "recraft/recraft-v4-styles", label: "Recraft v4 Styles (2D Style-Locked Illustration)" },
+  { id: "google/gemini-3.1-flash-lite-image", label: "Gemini 3.1 Flash Lite Image (Low-Cost 1-to-1)" },
   { id: "google/gemini-nano-banana-3", label: "Gemini Nano Banana 3 (Flagship 1-to-1)" },
 ];
 

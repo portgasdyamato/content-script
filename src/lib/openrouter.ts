@@ -12,6 +12,7 @@ import { readAssetAsDataUrl } from "./storage";
 import { buildFullFrameGenerationPrompt } from "./prompts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+const OPENROUTER_IMAGES_URL = "https://openrouter.ai/api/v1/images";
 
 const FREE_VISION_FALLBACKS = [
   "nvidia/nemotron-3.5-super-vl:free",
@@ -436,6 +437,12 @@ ${storyContext}`,
   }));
 }
 
+function usesDedicatedImagesEndpoint(model: string): boolean {
+  return /^(black-forest-labs\/|qwen\/qwen-image|recraft\/|bytedance-seed\/|sourceful\/|meta\/muse|minimax\/|krea\/|microsoft\/mai-image)/i.test(
+    model
+  );
+}
+
 export async function generateStylePreservedFrame(params: {
   apiKey: string;
   model: string;
@@ -444,7 +451,69 @@ export async function generateStylePreservedFrame(params: {
   referencePages: ReferencePage[];
   aspectRatio: string;
 }): Promise<{ imageUrl: string; promptUsed: string }> {
+  if (!params.apiKey) {
+    throw new Error(
+      "OpenRouter API key is not configured. Click Settings in the top bar and add your OpenRouter API key."
+    );
+  }
+
   const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
+
+  // Dedicated OpenRouter Images API (/api/v1/images) for FLUX, Qwen Image, Recraft, Seedream, etc.
+  if (usesDedicatedImagesEndpoint(params.model)) {
+    const refDataUrls: string[] = [];
+    for (const page of params.referencePages.slice(0, 4)) {
+      refDataUrls.push(await readAssetAsDataUrl(page.url));
+    }
+
+    const body: Record<string, unknown> = {
+      model: params.model,
+      prompt: fullPrompt,
+      aspect_ratio: params.aspectRatio,
+      output_format: "png",
+      n: 1,
+    };
+    if (refDataUrls.length > 0) {
+      body.input_references = refDataUrls;
+    }
+
+    const response = await fetch(OPENROUTER_IMAGES_URL, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.apiKey}`,
+        "Content-Type": "application/json",
+        "HTTP-Referer": "http://localhost:3000",
+        "X-Title": "Storyframe Picture Book Studio",
+      },
+      body: JSON.stringify(body),
+    });
+
+    const text = await response.text();
+    let json: any;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      throw new Error(`OpenRouter Images returned non-JSON (${response.status}): ${text.slice(0, 300)}`);
+    }
+    if (!response.ok) {
+      const errMsg = String(json?.error?.message || json?.message || text.slice(0, 300));
+      throw new Error(`OpenRouter error (${response.status}): ${errMsg}`);
+    }
+
+    const first = json?.data?.[0];
+    const imageSource =
+      first?.url ||
+      (first?.b64_json ? `data:image/png;base64,${first.b64_json}` : null) ||
+      first?.image_url?.url ||
+      null;
+
+    if (!imageSource) {
+      throw new Error(`Image model "${params.model}" returned no image data.`);
+    }
+    return { imageUrl: imageSource, promptUsed: fullPrompt };
+  }
+
+  // Multimodal Chat Completions API for Gemini / OpenAI image models
   const imageParts = await buildPageImageParts(params.referencePages, 2);
 
   const userContent: Array<ContentPartText | ContentPartImage> = [
@@ -474,7 +543,7 @@ ${fullPrompt}`,
   if (!imageSource) {
     const textReply = typeof message?.content === "string" ? message.content.slice(0, 200) : "";
     throw new Error(
-      `Model "${params.model}" did not return an image. Make sure an image-capable OpenRouter model (e.g. google/gemini-3.1-flash-image or google/gemini-nano-banana-3) is selected in Settings. ${
+      `Model "${params.model}" did not return an image. Make sure an image-capable OpenRouter model (e.g. black-forest-labs/flux-3-1-image, qwen/qwen-image-3, or google/gemini-3.1-flash-lite-image) is selected in Settings. ${
         textReply ? `Model said: ${textReply}` : ""
       }`
     );
