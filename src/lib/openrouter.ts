@@ -105,7 +105,7 @@ async function callOpenRouter(params: {
         "X-Title": "Storyframe Picture Book Studio",
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(45_000),
+      signal: AbortSignal.timeout(90_000),
     });
     text = await response.text();
   } catch (fetchErr: any) {
@@ -233,7 +233,7 @@ export async function decodeStyleFromPages(params: {
   bookTitle: string;
   decodedBy: string;
 }): Promise<StyleBible> {
-  const imageParts = await buildPageImageParts(params.pages, 4);
+  const imageParts = await buildPageImageParts(params.pages, 2);
 
   const systemPrompt = `You are a master children's picture-book art director and visual style decoder.
 Analyze the uploaded picture book reference pages and produce a 1-to-1 Art Style Bible so an AI image & video generator can recreate new frames in the EXACT same visual universe.
@@ -320,7 +320,7 @@ export async function digitizeChapterFromPages(params: {
   chapterTitle: string;
   digitizedBy: string;
 }): Promise<DigitizedContent> {
-  const imageParts = await buildPageImageParts(params.pages, 10);
+  const imageParts = await buildPageImageParts(params.pages, 5);
 
   const systemPrompt = `You are a meticulous children's book archivist and story editor.
 Examine all uploaded reference pages for this chapter. Perform accurate OCR and transcribe EVERY line of story text and rhyme verbatim, preserving line breaks, stanza groupings, and rhyme cadence. If a page is purely illustrative without printed text, note the visual story beat so the team has a complete chapter storyline.
@@ -467,9 +467,14 @@ ${styleContext}
 --- DIGITIZED STORYLINE & RHYMES ---
 ${storyContext}`;
 
+  const preferredModel =
+    !needsImages && params.model.endsWith(":free")
+      ? "nvidia/nemotron-3.5-lightning:free"
+      : params.model;
+
   const data = await callOpenRouter({
     apiKey: params.apiKey,
-    model: params.model,
+    model: preferredModel,
     messages: [
       { role: "system", content: systemPrompt },
       { role: "user", content: userContent },
