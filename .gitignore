@@ -1,0 +1,9 @@
+# Dependencies
+node_modules/
+.next/
+out/
+
+# Local app data & secrets
+.env
+.env.local
+data/
