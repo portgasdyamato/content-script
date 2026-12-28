@@ -51,7 +51,7 @@ async function callOpenRouter(params: {
   if (typeof params.temperature === "number") {
     body.temperature = params.temperature;
   }
-  if (params.jsonMode) {
+  if (params.jsonMode && !params.model.endsWith(":free")) {
     body.response_format = { type: "json_object" };
   }
   if (params.modalities) {
@@ -148,7 +148,7 @@ export async function decodeStyleFromPages(params: {
   bookTitle: string;
   decodedBy: string;
 }): Promise<StyleBible> {
-  const imageParts = await buildPageImageParts(params.pages, 8);
+  const imageParts = await buildPageImageParts(params.pages, 4);
 
   const systemPrompt = `You are a master children's picture-book art director and visual style decoder.
 Analyze the uploaded picture book reference pages and produce a 1-to-1 Art Style Bible so an AI image & video generator can recreate new frames in the EXACT same visual universe.
@@ -308,7 +308,7 @@ export async function generateChapterPrompts(params: {
   beatCount?: number;
   aspectRatio: string;
 }): Promise<FrameBeat[]> {
-  const imageParts = await buildPageImageParts(params.chapter.referencePages, 6);
+  const imageParts = await buildPageImageParts(params.chapter.referencePages, 3);
 
   const styleContext = params.project.styleBible
     ? JSON.stringify(params.project.styleBible, null, 2)
@@ -417,7 +417,7 @@ export async function generateStylePreservedFrame(params: {
   aspectRatio: string;
 }): Promise<{ imageUrl: string; promptUsed: string }> {
   const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
-  const imageParts = await buildPageImageParts(params.referencePages, 4);
+  const imageParts = await buildPageImageParts(params.referencePages, 2);
 
   const userContent: Array<ContentPartText | ContentPartImage> = [
     {

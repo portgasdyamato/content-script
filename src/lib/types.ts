@@ -144,22 +144,23 @@ export interface DatabaseSchema {
   projects: BookProject[];
 }
 
-export const DEFAULT_VISION_MODEL = "google/gemini-3.8-flash";
-export const DEFAULT_IMAGE_MODEL = "google/gemini-3.1-flash-image";
+export const DEFAULT_VISION_MODEL = "google/gemma-4-31b-it:free";
+export const DEFAULT_IMAGE_MODEL = "google/gemini-3.1-flash-lite-image";
 export const DEFAULT_ASPECT_RATIO = "16:9";
 
 export const RECOMMENDED_VISION_MODELS = [
-  { id: "google/gemini-3.8-flash", label: "Gemini 3.8 Flash (Fast & Accurate Vision)" },
-  { id: "google/gemini-3.5-flash", label: "Gemini 3.5 Flash (Balanced Vision)" },
-  { id: "google/gemini-3.1-pro-preview", label: "Gemini 3.1 Pro Preview (Deep Style Analysis)" },
-  { id: "anthropic/claude-sonnet-5.6", label: "Claude Sonnet 5.6 (Nuanced Writing & Vision)" },
+  { id: "google/gemma-4-31b-it:free", label: "Gemma 4 31B Vision (Free — $0 credits)" },
+  { id: "nvidia/nemotron-3.5-super-vl:free", label: "Nemotron 3.5 Super VL (Free — $0 credits)" },
+  { id: "deepseek/deepseek-v4.1-flash-1214", label: "DeepSeek V4.1 Flash (Ultra-Low Cost Vision)" },
+  { id: "google/gemini-3.8-flash", label: "Gemini 3.8 Flash (Paid — Fast Vision)" },
+  { id: "google/gemini-3.1-pro-preview", label: "Gemini 3.1 Pro Preview (Paid — Deep Analysis)" },
 ];
 
 export const RECOMMENDED_IMAGE_MODELS = [
-  { id: "google/gemini-3.1-flash-image", label: "Gemini 3.1 Flash Image (Fast 1-to-1 Style Lock)" },
-  { id: "google/gemini-nano-banana-3", label: "Gemini Nano Banana 3 (Flagship 1-to-1 Style Lock)" },
-  { id: "google/gemini-3-pro-image", label: "Gemini 3 Pro Image (High-Detail Style Lock)" },
-  { id: "openai/gpt-5.4-image-2", label: "OpenAI GPT 5.4 Image 2" },
+  { id: "google/gemini-3.1-flash-lite-image", label: "Gemini 3.1 Flash Lite Image (Lowest-Cost 1-to-1)" },
+  { id: "google/gemini-2.5-flash-image", label: "Gemini 2.5 Flash Image (Low-Cost 1-to-1)" },
+  { id: "google/gemini-3.1-flash-image", label: "Gemini 3.1 Flash Image (Balanced 1-to-1)" },
+  { id: "google/gemini-nano-banana-3", label: "Gemini Nano Banana 3 (Flagship 1-to-1)" },
 ];
 
 export const ASPECT_RATIOS = ["16:9", "4:3", "3:2", "1:1", "9:16", "2:3"];

@@ -161,7 +161,7 @@ export default function SettingsModal({
               value={visionModel}
               onChange={(e) => setVisionModel(e.target.value)}
               className="w-full rounded-xl border border-[#DDD2C2] bg-white px-3.5 py-2 text-sm font-mono text-[#1E1A16] focus:border-[#D45530] focus:outline-none"
-              placeholder="google/gemini-3.8-flash"
+              placeholder="google/gemma-4-31b-it:free"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {RECOMMENDED_VISION_MODELS.map((m) => (
@@ -192,7 +192,7 @@ export default function SettingsModal({
               value={imageModel}
               onChange={(e) => setImageModel(e.target.value)}
               className="w-full rounded-xl border border-[#DDD2C2] bg-white px-3.5 py-2 text-sm font-mono text-[#1E1A16] focus:border-[#D45530] focus:outline-none"
-              placeholder="google/gemini-3.1-flash-image"
+              placeholder="google/gemini-3.1-flash-lite-image"
             />
             <div className="mt-2 flex flex-wrap gap-1.5">
               {RECOMMENDED_IMAGE_MODELS.map((m) => (
