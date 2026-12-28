@@ -30,10 +30,12 @@ async function callOpenRouter(params: {
   model: string;
   messages: Array<{ role: "system" | "user" | "assistant"; content: MessageContent }>;
   temperature?: number;
+  maxTokens?: number;
   jsonMode?: boolean;
   modalities?: string[];
   imageConfig?: Record<string, string>;
-}) {
+  _retried402?: boolean;
+}): Promise<any> {
   if (!params.apiKey) {
     throw new Error(
       "OpenRouter API key is not configured. Click Settings in the top bar and add your OpenRouter API key."
@@ -43,6 +45,7 @@ async function callOpenRouter(params: {
   const body: Record<string, unknown> = {
     model: params.model,
     messages: params.messages,
+    max_tokens: params.maxTokens ?? 2000,
   };
 
   if (typeof params.temperature === "number") {
@@ -78,7 +81,21 @@ async function callOpenRouter(params: {
   }
 
   if (!response.ok) {
-    const errMsg = json?.error?.message || json?.message || text.slice(0, 300);
+    const errMsg = String(json?.error?.message || json?.message || text.slice(0, 300));
+    if (response.status === 402 && !params._retried402) {
+      const affordMatch = errMsg.match(/can only afford\s+(\d+)/i);
+      if (affordMatch) {
+        const affordable = Number(affordMatch[1]);
+        const safeCap = Math.max(512, affordable - 128);
+        if (affordable >= 512 && safeCap < (params.maxTokens ?? 2000)) {
+          return callOpenRouter({
+            ...params,
+            maxTokens: safeCap,
+            _retried402: true,
+          });
+        }
+      }
+    }
     throw new Error(`OpenRouter error (${response.status}): ${errMsg}`);
   }
 
@@ -174,6 +191,7 @@ Return ONLY valid JSON matching this exact schema:
       { role: "user", content: userParts },
     ],
     temperature: 0.3,
+    maxTokens: 1800,
     jsonMode: true,
   });
 
@@ -253,6 +271,7 @@ Return ONLY valid JSON matching this schema:
       { role: "user", content: userParts },
     ],
     temperature: 0.2,
+    maxTokens: 1800,
     jsonMode: true,
   });
 
@@ -357,6 +376,7 @@ ${storyContext}`,
       { role: "user", content: userParts },
     ],
     temperature: 0.45,
+    maxTokens: 2200,
     jsonMode: true,
   });
 
@@ -415,6 +435,7 @@ ${fullPrompt}`,
     apiKey: params.apiKey,
     model: params.model,
     messages: [{ role: "user", content: userContent }],
+    maxTokens: 1024,
     modalities: ["image", "text"],
     imageConfig: { aspect_ratio: params.aspectRatio },
   });
@@ -520,6 +541,7 @@ ${chapterSummary}`;
       { role: "user", content: `[${params.authorName}]: ${params.userMessage}` },
     ],
     temperature: 0.6,
+    maxTokens: 1024,
   });
 
   const content = data?.choices?.[0]?.message?.content;
