@@ -12,7 +12,6 @@ import {
   Upload,
   Palette,
   Film,
-  Image as ImageIcon,
   User,
   CheckCircle2,
   AlertCircle,
@@ -22,12 +21,11 @@ import SettingsModal from "./SettingsModal";
 import UploadPagesTab from "./UploadPagesTab";
 import StyleAndStoryTab from "./StyleAndStoryTab";
 import PromptsTab from "./PromptsTab";
-import FramesGeneratorTab from "./FramesGeneratorTab";
 import DirectorChatPanel from "./DirectorChatPanel";
 
 const MEMBER_STORAGE_KEY = "storyframe_member_name";
 
-type StudioStep = "upload" | "decode" | "prompts" | "frames";
+type StudioStep = "upload" | "decode" | "prompts";
 
 interface StudioClientProps {
   initialProject: BookProject;
@@ -93,9 +91,11 @@ export default function StudioClient({
     );
   }
 
-  const generatedFramesCount = activeChapter.frames.filter(
-    (f) => f.generatedImages.length > 0
-  ).length;
+  const sceneCount = activeChapter.digitizedContent?.scenes?.length || 0;
+  const subsceneCount = (activeChapter.digitizedContent?.scenes || []).reduce(
+    (sum, s) => sum + (s.subscenes?.length || 0),
+    0
+  );
 
   const steps: Array<{
     id: StudioStep;
@@ -116,33 +116,25 @@ export default function StudioClient({
     {
       id: "decode",
       num: "02",
-      label: "Style Bible & Rhymes",
+      label: "Style Bible & Storyline (Scenes / Subscenes)",
       badge:
-        project.styleBible && activeChapter.digitizedContent
-          ? "Ready"
+        sceneCount > 0
+          ? `${sceneCount} scenes · ${subsceneCount} subscenes`
           : project.styleBible
           ? "Style OK"
           : activeChapter.digitizedContent
-          ? "Rhymes OK"
+          ? "Digitized"
           : "Pending",
-      done: Boolean(project.styleBible && activeChapter.digitizedContent),
+      done: Boolean(project.styleBible && sceneCount > 0),
       icon: Palette,
     },
     {
       id: "prompts",
       num: "03",
-      label: "Frame, Scene & Transition Prompts",
-      badge: `${activeChapter.frames.length} beats`,
+      label: "Frame & Scene-from-Frame Prompts",
+      badge: `${activeChapter.frames.length} frames`,
       done: activeChapter.frames.length > 0,
       icon: Film,
-    },
-    {
-      id: "frames",
-      num: "04",
-      label: "Generate Frames (1-to-1)",
-      badge: `${generatedFramesCount}/${activeChapter.frames.length}`,
-      done: activeChapter.frames.length > 0 && generatedFramesCount === activeChapter.frames.length,
-      icon: ImageIcon,
     },
   ];
 
@@ -168,7 +160,7 @@ export default function StudioClient({
                 {project.title}
               </h1>
               <div className="text-[11px] text-[#7D7063]">
-                {project.styleBible ? "1-to-1 Style Locked" : "Style Bible pending"}
+                {project.styleBible ? "1-to-1 Style Bible Ready" : "Style Bible pending"}
               </div>
             </div>
           </div>
@@ -276,7 +268,7 @@ export default function StudioClient({
       <div className="flex flex-1 overflow-hidden">
         {/* Left: Pipeline Steps + Content */}
         <div className="flex flex-1 flex-col overflow-hidden">
-          {/* 4-Step Pipeline Tab Bar */}
+          {/* 3-Step Pipeline Tab Bar */}
           <nav className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-[#E6DDD0] bg-[#FAF7F2] px-5 py-2.5">
             {steps.map((step) => {
               const Icon = step.icon;
@@ -343,27 +335,6 @@ export default function StudioClient({
                   project={project}
                   chapter={activeChapter}
                   defaultAspectRatio={settings.defaultAspectRatio}
-                  onProjectUpdated={setProject}
-                  onGoToGenerateFrames={() => setActiveStep("frames")}
-                  onOpenSettings={() => setSettingsOpen(true)}
-                />
-              )}
-              {activeStep === "frames" && (
-                <FramesGeneratorTab
-                  project={project}
-                  chapter={activeChapter}
-                  memberName={memberName}
-                  imageModel={
-                    settings.imageProvider === "pollinations"
-                      ? `Free FLUX (No Card) · ${settings.pollinationsModel}`
-                      : settings.imageProvider === "aihorde"
-                      ? `AI Horde (Open-Source) · ${settings.aiHordeModel}`
-                      : settings.imageProvider === "gemini"
-                      ? `Google AI Studio · ${settings.geminiImageModel}`
-                      : settings.imageProvider === "huggingface"
-                      ? `Hugging Face · ${settings.hfImageModel}`
-                      : `OpenRouter · ${settings.imageModel}`
-                  }
                   onProjectUpdated={setProject}
                   onOpenSettings={() => setSettingsOpen(true)}
                 />

@@ -151,10 +151,9 @@ export default function HomeClient({
               <span className="italic text-[#D45530]">kept 1-to-1</span> in every frame.
             </h1>
             <p className="max-w-xl text-base leading-relaxed text-[#5D5247]">
-              Upload reference pages from any chapter, digitize storylines and rhymes, decode
-              palette, linework, texture, and characters, generate full frame, scene, and
-              transition prompts with editable placeholders — and render style-locked frames
-              directly via OpenRouter.
+              Upload reference pages from any chapter, decode the book&apos;s 1-to-1 Art Style
+              Bible, write the storyline structured by Scenes &amp; Subscenes, and get copy-ready
+              Frame Generation Prompts, Scene-from-Frame Video Prompts, and Transition Prompts.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-[#6E6256]">
               <span className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-[#E6DDD0] px-2.5 py-1">
@@ -269,20 +268,20 @@ export default function HomeClient({
             },
             {
               num: "02",
-              title: "Decode the style",
-              desc: "Palette, linework, texture, characters, plus digitized rhymes & storylines.",
+              title: "Style & Storyline",
+              desc: "Decode the 1-to-1 Art Style Bible and write the storyline by Scenes & Subscenes.",
               icon: Palette,
             },
             {
               num: "03",
-              title: "Frame-by-frame prompts",
-              desc: "Frame, scene & transition prompts with editable {{placeholders}} for every beat.",
+              title: "Frame & Scene prompts",
+              desc: "Frame generation prompts + image-to-video scene prompts from each frame + transitions.",
               icon: Film,
             },
             {
               num: "04",
-              title: "Generate & refine",
-              desc: "Create 1-to-1 style-preserved frames and collaborate in one AI director chat.",
+              title: "Refine as a team",
+              desc: "Edit live {{placeholders}}, export scripts, and collaborate in one AI director chat.",
               icon: MessageSquare,
             },
           ].map((step) => {
@@ -330,9 +329,8 @@ export default function HomeClient({
                   0
                 );
                 const totalFrames = project.chapters.reduce((sum, c) => sum + c.frames.length, 0);
-                const generatedCount = project.chapters.reduce(
-                  (sum, c) =>
-                    sum + c.frames.filter((f) => f.generatedImages.length > 0).length,
+                const totalScenes = project.chapters.reduce(
+                  (sum, c) => sum + (c.digitizedContent?.scenes?.length || 0),
                   0
                 );
                 const previewImgs = project.chapters
@@ -388,7 +386,7 @@ export default function HomeClient({
                           {totalPages} ref page{totalPages === 1 ? "" : "s"}
                         </span>
                         <span className="rounded-md bg-[#FAF7F2] px-2 py-1 border border-[#EFE7DB]">
-                          {totalFrames} beats · {generatedCount} frames
+                          {totalScenes} scenes · {totalFrames} frame prompts
                         </span>
                       </div>
                     </div>

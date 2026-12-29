@@ -26,7 +26,7 @@ export function resolvePromptTemplate(
   });
 }
 
-export function buildFullFrameGenerationPrompt(
+export function buildFullStyleLockedFramePrompt(
   frame: FrameBeat,
   styleBible: StyleBible | null
 ): string {
@@ -35,16 +35,16 @@ export function buildFullFrameGenerationPrompt(
 
   if (styleBible) {
     parts.push(
-      `MASTER ART STYLE LOCK (MUST MATCH REFERENCE ILLUSTRATIONS 1-TO-1):\n${styleBible.styleLockPrompt}`
+      `MASTER ART STYLE LOCK (1-TO-1 WITH BOOK ILLUSTRATIONS):\n${styleBible.styleLockPrompt}`
     );
     if (styleBible.artMedium) {
-      parts.push(`MEDIUM & TECHNIQUE: ${styleBible.artMedium}. ${styleBible.lineworkAndTexture}`);
+      parts.push(`MEDIUM & TEXTURE: ${styleBible.artMedium}. ${styleBible.lineworkAndTexture}`);
     }
     if (styleBible.colorPalette?.length) {
       const paletteLine = styleBible.colorPalette
         .map((c) => `${c.name} (${c.hex}) for ${c.usage}`)
         .join("; ");
-      parts.push(`EXACT COLOR PALETTE: ${paletteLine}`);
+      parts.push(`COLOR PALETTE: ${paletteLine}`);
     }
     if (styleBible.characters?.length) {
       const charsLine = styleBible.characters
@@ -54,19 +54,11 @@ export function buildFullFrameGenerationPrompt(
     }
   }
 
-  parts.push(`SCENE FRAME SPECIFICATION:\n${resolvedFrame}`);
-
-  if (frame.rhymeLine) {
-    parts.push(`STORY BEAT / RHYME CONTEXT: "${frame.rhymeLine}"`);
-  }
+  parts.push(`FRAME PROMPT (${frame.aspectRatio}):\n${resolvedFrame}`);
 
   if (styleBible?.negativeConstraints) {
-    parts.push(`STRICTLY AVOID: ${styleBible.negativeConstraints}`);
+    parts.push(`AVOID: ${styleBible.negativeConstraints}`);
   }
-
-  parts.push(
-    "CRITICAL INSTRUCTION: Preserve the exact hand-crafted illustration style, brush/ink texture, paper grain, proportions, and character designs shown in the attached reference book pages. Do NOT render text, speech bubbles, watermarks, or page borders unless explicitly requested."
-  );
 
   return parts.join("\n\n");
 }
@@ -110,12 +102,32 @@ export function formatChapterExportMarkdown(project: BookProject, chapter: Chapt
   }
 
   if (chapter.digitizedContent) {
-    lines.push("## 2. Digitized Storyline & Rhymes");
+    lines.push("## 2. Storyline — Scenes & Subscenes");
     if (chapter.digitizedContent.storySummary) {
-      lines.push(`**Summary:** ${chapter.digitizedContent.storySummary}`);
+      lines.push(`**Chapter Summary:** ${chapter.digitizedContent.storySummary}`);
       lines.push("");
     }
-    if (chapter.digitizedContent.rhymes.length > 0) {
+    const scenes = chapter.digitizedContent.scenes || [];
+    if (scenes.length > 0) {
+      for (const scene of scenes) {
+        lines.push(`### Scene ${scene.sceneNumber}: ${scene.title}`);
+        lines.push(`*Setting:* ${scene.setting || "—"} | *Mood:* ${scene.mood || "—"}`);
+        if (scene.summary) lines.push(scene.summary);
+        lines.push("");
+        for (const sub of scene.subscenes || []) {
+          lines.push(`#### Subscene ${sub.code}: ${sub.title} (${sub.pageRef || "Book Page"})`);
+          if (sub.storylineBeat) lines.push(`- **Storyline:** ${sub.storylineBeat}`);
+          if (sub.rhymeLines) {
+            lines.push("```text");
+            lines.push(sub.rhymeLines);
+            lines.push("```");
+          }
+          if (sub.visualAction) lines.push(`- **Visual Action:** ${sub.visualAction}`);
+          if (sub.rhythmNotes) lines.push(`- **Narration / Rhythm:** ${sub.rhythmNotes}`);
+          lines.push("");
+        }
+      }
+    } else if (chapter.digitizedContent.rhymes?.length) {
       for (const stanza of chapter.digitizedContent.rhymes) {
         lines.push(`### Stanza ${stanza.stanzaNumber} (${stanza.pageRef || "Book Page"})`);
         lines.push("```text");
@@ -129,23 +141,28 @@ export function formatChapterExportMarkdown(project: BookProject, chapter: Chapt
   }
 
   if (chapter.frames.length > 0) {
-    lines.push("## 3. Frame-by-Frame Production Prompts");
+    lines.push("## 3. Frame Generation & Scene-from-Frame Prompts");
     for (const frame of chapter.frames) {
       const resolvedFrame = resolvePromptTemplate(frame.framePromptTemplate, frame.placeholders);
       const resolvedScene = resolvePromptTemplate(frame.scenePromptTemplate, frame.placeholders);
       const resolvedTrans = resolvePromptTemplate(frame.transitionPromptTemplate, frame.placeholders);
-      lines.push(`### Frame ${String(frame.index).padStart(2, "0")}: ${frame.title}`);
+      const sceneTag = frame.subsceneCode
+        ? ` [Scene ${frame.sceneNumber || 1} · Subscene ${frame.subsceneCode}]`
+        : "";
+      lines.push(`### Frame ${String(frame.index).padStart(2, "0")}: ${frame.title}${sceneTag}`);
+      if (frame.storylineBeat) lines.push(`- **Storyline Beat:** ${frame.storylineBeat}`);
+      if (frame.rhymeLine) lines.push(`- **Rhyme / Narration:** "${frame.rhymeLine}"`);
       lines.push(
-        `- **Rhyme / Beat:** "${frame.rhymeLine}"\n- **Duration:** ${frame.durationSeconds}s | **Aspect Ratio:** ${frame.aspectRatio} | **Camera:** ${frame.cameraMovement} | **Transition:** ${frame.transitionType}`
+        `- **Duration:** ${frame.durationSeconds}s | **Aspect Ratio:** ${frame.aspectRatio} | **Camera:** ${frame.cameraMovement} | **Transition:** ${frame.transitionType}`
       );
       lines.push("");
-      lines.push("#### Frame Generation Prompt (Image)");
+      lines.push("#### 1. Frame Generation Prompt (Image — 1-to-1 Style)");
       lines.push(resolvedFrame);
       lines.push("");
-      lines.push("#### Scene Generation Prompt (Video / Animation)");
+      lines.push("#### 2. Scene Generation Prompt (Image-to-Video from this Frame)");
       lines.push(resolvedScene);
       lines.push("");
-      lines.push("#### Transition Prompt (To Next Frame)");
+      lines.push("#### 3. Transition Prompt (To Next Frame)");
       lines.push(resolvedTrans);
       lines.push("");
     }

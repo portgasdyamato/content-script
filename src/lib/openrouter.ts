@@ -6,13 +6,12 @@ import {
   DigitizedContent,
   FrameBeat,
   ReferencePage,
+  StoryScene,
   StyleBible,
 } from "./types";
 import { readAssetAsDataUrl } from "./storage";
-import { buildFullFrameGenerationPrompt } from "./prompts";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const OPENROUTER_IMAGES_URL = "https://openrouter.ai/api/v1/images";
 
 const FREE_VISION_FALLBACKS = [
   "google/gemma-4-26b-a4b-it:free",
@@ -29,14 +28,6 @@ const FREE_TEXT_FALLBACKS = [
   "google/gemma-4-31b-it:free",
 ];
 
-function messagesContainImages(
-  messages: Array<{ role: string; content: MessageContent }>
-): boolean {
-  return messages.some(
-    (m) => Array.isArray(m.content) && m.content.some((part) => part.type === "image_url")
-  );
-}
-
 interface ContentPartText {
   type: "text";
   text: string;
@@ -49,6 +40,14 @@ interface ContentPartImage {
 
 type MessageContent = string | Array<ContentPartText | ContentPartImage>;
 
+function messagesContainImages(
+  messages: Array<{ role: string; content: MessageContent }>
+): boolean {
+  return messages.some(
+    (m) => Array.isArray(m.content) && m.content.some((part) => part.type === "image_url")
+  );
+}
+
 async function callOpenRouter(params: {
   apiKey: string;
   model: string;
@@ -56,8 +55,6 @@ async function callOpenRouter(params: {
   temperature?: number;
   maxTokens?: number;
   jsonMode?: boolean;
-  modalities?: string[];
-  imageConfig?: Record<string, string>;
   _retried402?: boolean;
   _triedModels?: string[];
 }): Promise<any> {
@@ -74,7 +71,7 @@ async function callOpenRouter(params: {
   const body: Record<string, unknown> = {
     model: params.model,
     messages: params.messages,
-    max_tokens: params.maxTokens ?? 2000,
+    max_tokens: params.maxTokens ?? 2400,
   };
 
   if (params.model === "nvidia/nemotron-3.5-lightning:free") {
@@ -85,12 +82,6 @@ async function callOpenRouter(params: {
   }
   if (params.jsonMode && !isFreeModel) {
     body.response_format = { type: "json_object" };
-  }
-  if (params.modalities) {
-    body.modalities = params.modalities;
-  }
-  if (params.imageConfig) {
-    body.image_config = params.imageConfig;
   }
 
   let response: Response;
@@ -109,7 +100,7 @@ async function callOpenRouter(params: {
     });
     text = await response.text();
   } catch (fetchErr: any) {
-    if (isFreeModel && !params.modalities) {
+    if (isFreeModel) {
       const tried = new Set([...(params._triedModels || []), params.model]);
       const nextFallback = fallbackPool.find((m) => !tried.has(m));
       if (nextFallback) {
@@ -120,7 +111,9 @@ async function callOpenRouter(params: {
         });
       }
     }
-    throw new Error(`OpenRouter request timed out or failed: ${fetchErr?.message || "Network error"}`);
+    throw new Error(
+      `OpenRouter request timed out or failed: ${fetchErr?.message || "Network error"}`
+    );
   }
 
   let json: any;
@@ -133,13 +126,12 @@ async function callOpenRouter(params: {
   if (!response.ok) {
     const errMsg = String(json?.error?.message || json?.message || text.slice(0, 300));
 
-    // Auto-cap max_tokens on 402 if OpenRouter tells us the affordable token limit
     if (response.status === 402 && !params._retried402) {
       const affordMatch = errMsg.match(/can only afford\s+(\d+)/i);
       if (affordMatch) {
         const affordable = Number(affordMatch[1]);
         const safeCap = Math.max(512, affordable - 128);
-        if (affordable >= 512 && safeCap < (params.maxTokens ?? 2000)) {
+        if (affordable >= 512 && safeCap < (params.maxTokens ?? 2400)) {
           return callOpenRouter({
             ...params,
             maxTokens: safeCap,
@@ -149,9 +141,8 @@ async function callOpenRouter(params: {
       }
     }
 
-    // Auto-failover across free models when a free provider returns 429 / 502 / 503
     const isTransientProviderError = [429, 502, 503, 504].includes(response.status);
-    if (isFreeModel && isTransientProviderError && !params.modalities) {
+    if (isFreeModel && isTransientProviderError) {
       const tried = new Set([...(params._triedModels || []), params.model]);
       const nextFallback = fallbackPool.find((m) => !tried.has(m));
       if (nextFallback) {
@@ -166,13 +157,8 @@ async function callOpenRouter(params: {
     throw new Error(`OpenRouter error (${response.status}): ${errMsg}`);
   }
 
-  // If a free model returns an empty content string, fail over to the next free model
   const msgContent = json?.choices?.[0]?.message?.content;
-  if (
-    isFreeModel &&
-    !params.modalities &&
-    (typeof msgContent !== "string" || !msgContent.trim())
-  ) {
+  if (isFreeModel && (typeof msgContent !== "string" || !msgContent.trim())) {
     const tried = new Set([...(params._triedModels || []), params.model]);
     const nextFallback = fallbackPool.find((m) => !tried.has(m));
     if (nextFallback) {
@@ -189,7 +175,6 @@ async function callOpenRouter(params: {
 
 function extractJsonFromText<T>(raw: string): T {
   const trimmed = raw.trim();
-  // Strip markdown code fences if present
   const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
   const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed;
   try {
@@ -206,7 +191,7 @@ function extractJsonFromText<T>(raw: string): T {
 
 async function buildPageImageParts(
   pages: ReferencePage[],
-  maxPages = 8
+  maxPages = 5
 ): Promise<Array<ContentPartText | ContentPartImage>> {
   const selected = pages.slice(0, maxPages);
   const parts: Array<ContentPartText | ContentPartImage> = [];
@@ -236,16 +221,16 @@ export async function decodeStyleFromPages(params: {
   const imageParts = await buildPageImageParts(params.pages, 2);
 
   const systemPrompt = `You are a master children's picture-book art director and visual style decoder.
-Analyze the uploaded picture book reference pages and produce a 1-to-1 Art Style Bible so an AI image & video generator can recreate new frames in the EXACT same visual universe.
+Analyze the uploaded picture book reference pages and produce a 1-to-1 Art Style Bible so every frame prompt preserves the book's exact visual universe.
 Return ONLY valid JSON matching this exact schema:
 {
   "artMedium": "Exact traditional/digital medium (e.g. hand-painted watercolor with soft sepia ink outlines on cold-press cotton paper)",
   "colorPalette": [
     { "name": "Warm Honey Ochre", "hex": "#D9A441", "usage": "Sunlight accents and character scarf" }
   ],
-  "lineworkAndTexture": "Detailed description of brush strokes, ink weight, paper grain, cross-hatching, edges",
+  "lineworkAndTexture": "Detailed description of brush strokes, ink weight, paper grain, edges",
   "lightingAndMood": "Ambient lighting direction, shadow softness, emotional warmth, atmosphere",
-  "compositionRules": "Framing habits, perspective, depth layering, focal hierarchy, whitespace",
+  "compositionRules": "Framing habits, perspective, depth layering, focal hierarchy",
   "typographyAndLayout": "Observed book typography style and illustration layout notes",
   "characters": [
     {
@@ -263,7 +248,7 @@ Return ONLY valid JSON matching this exact schema:
   const userParts: Array<ContentPartText | ContentPartImage> = [
     {
       type: "text",
-      text: `Book Title: "${params.bookTitle}". Decode the complete 1-to-1 Art Style Bible from these ${params.pages.length} reference page(s). Include 5-8 exact hex color swatches and every recurring character visible.`,
+      text: `Book Title: "${params.bookTitle}". Decode the complete 1-to-1 Art Style Bible from these reference page(s). Include 5-8 exact hex color swatches and every recurring character visible.`,
     },
     ...imageParts,
   ];
@@ -276,7 +261,7 @@ Return ONLY valid JSON matching this exact schema:
       { role: "user", content: userParts },
     ],
     temperature: 0.3,
-    maxTokens: 1800,
+    maxTokens: 2000,
     jsonMode: true,
   });
 
@@ -322,20 +307,33 @@ export async function digitizeChapterFromPages(params: {
 }): Promise<DigitizedContent> {
   const imageParts = await buildPageImageParts(params.pages, 5);
 
-  const systemPrompt = `You are a meticulous children's book archivist and story editor.
-Examine all uploaded reference pages for this chapter. Perform accurate OCR and transcribe EVERY line of story text and rhyme verbatim, preserving line breaks, stanza groupings, and rhyme cadence. If a page is purely illustrative without printed text, note the visual story beat so the team has a complete chapter storyline.
-Return ONLY valid JSON matching this schema:
+  const systemPrompt = `You are a children's picture-book story director and scriptwriter.
+Examine all uploaded reference pages for this chapter.
+1. Transcribe the printed story text and rhymes verbatim in reading order.
+2. Structure the entire chapter's storyline clearly into **Scenes** (major narrative moments/locations) and **Subscenes** (1A, 1B, 2A, 2B... individual visual shots/beats ready to become frames and animated scenes).
+
+Return ONLY valid JSON matching this exact schema:
 {
   "storySummary": "2-3 sentence narrative summary of this chapter",
   "fullText": "Complete cleaned digital transcription of the chapter text and rhymes in reading order",
-  "rhymes": [
+  "scenes": [
     {
-      "stanzaNumber": 1,
-      "text": "Exact stanza or rhyme lines with \\n between lines",
-      "rhymeScheme": "e.g. AABB, ABCB, Free verse, or Narrative beat",
-      "rhythmNotes": "Pacing, cadence, voiceover inflection, and pause timing for video narration",
-      "visualCue": "What is visually happening in the illustration for this stanza",
-      "pageRef": "Page 1"
+      "sceneNumber": 1,
+      "title": "Scene title (e.g. The Lion Calls a Jungle Council)",
+      "setting": "Location & time of day",
+      "mood": "Emotional tone and atmosphere",
+      "summary": "1-2 sentence overview of what happens in this scene",
+      "subscenes": [
+        {
+          "code": "1A",
+          "title": "Short subscene shot title",
+          "storylineBeat": "Clear 1-2 sentence storyline description of what happens in this exact subscene",
+          "rhymeLines": "Exact rhyme lines or dialogue for this subscene (preserve original language/rhymes verbatim)",
+          "rhythmNotes": "Narration pacing, tone, or pause cue",
+          "visualAction": "Concrete visual action happening in the illustration for this subscene",
+          "pageRef": "Page 1"
+        }
+      ]
     }
   ]
 }`;
@@ -343,7 +341,7 @@ Return ONLY valid JSON matching this schema:
   const userParts: Array<ContentPartText | ContentPartImage> = [
     {
       type: "text",
-      text: `Book: "${params.bookTitle}" | Chapter: "${params.chapterTitle}". Digitize all storylines, rhymes, and visual beats from these ${params.pages.length} reference page(s).`,
+      text: `Book: "${params.bookTitle}" | Chapter: "${params.chapterTitle}". Digitize the text/rhymes and write the structured storyline organized into Scenes and Subscenes from these ${params.pages.length} reference page(s).`,
     },
     ...imageParts,
   ];
@@ -355,8 +353,8 @@ Return ONLY valid JSON matching this schema:
       { role: "system", content: systemPrompt },
       { role: "user", content: userParts },
     ],
-    temperature: 0.2,
-    maxTokens: 1800,
+    temperature: 0.25,
+    maxTokens: 2800,
     jsonMode: true,
   });
 
@@ -366,20 +364,34 @@ Return ONLY valid JSON matching this schema:
   }
 
   const parsed = extractJsonFromText<Partial<DigitizedContent>>(content);
+  const scenes: StoryScene[] = Array.isArray(parsed.scenes)
+    ? parsed.scenes.map((sc, sIdx) => ({
+        id: sc.id || crypto.randomUUID(),
+        sceneNumber: sc.sceneNumber ?? sIdx + 1,
+        title: sc.title || `Scene ${sIdx + 1}`,
+        setting: sc.setting || "",
+        mood: sc.mood || "",
+        summary: sc.summary || "",
+        subscenes: Array.isArray(sc.subscenes)
+          ? sc.subscenes.map((sub, subIdx) => ({
+              id: sub.id || crypto.randomUUID(),
+              code: sub.code || `${sIdx + 1}${String.fromCharCode(65 + subIdx)}`,
+              title: sub.title || `Subscene ${sIdx + 1}${String.fromCharCode(65 + subIdx)}`,
+              storylineBeat: sub.storylineBeat || "",
+              rhymeLines: sub.rhymeLines || "",
+              rhythmNotes: sub.rhythmNotes || "",
+              visualAction: sub.visualAction || "",
+              pageRef: sub.pageRef || `Page ${sIdx + 1}`,
+            }))
+          : [],
+      }))
+    : [];
+
   return {
     storySummary: parsed.storySummary || "",
     fullText: parsed.fullText || "",
-    rhymes: Array.isArray(parsed.rhymes)
-      ? parsed.rhymes.map((r, idx) => ({
-          id: r.id || crypto.randomUUID(),
-          stanzaNumber: r.stanzaNumber ?? idx + 1,
-          text: r.text || "",
-          rhymeScheme: r.rhymeScheme || "",
-          rhythmNotes: r.rhythmNotes || "",
-          visualCue: r.visualCue || "",
-          pageRef: r.pageRef || `Page ${idx + 1}`,
-        }))
-      : [],
+    scenes,
+    rhymes: Array.isArray(parsed.rhymes) ? parsed.rhymes : [],
     digitizedAt: new Date().toISOString(),
     digitizedBy: params.digitizedBy,
   };
@@ -393,30 +405,36 @@ export async function generateChapterPrompts(params: {
   beatCount?: number;
   aspectRatio: string;
 }): Promise<FrameBeat[]> {
-  // Only send reference page images if we don't have digitized text yet;
-  // sending multi-MB images alongside digitized rhymes slows down and rate-limits free vision models.
   const needsImages = !params.chapter.digitizedContent;
   const imageParts = needsImages ? await buildPageImageParts(params.chapter.referencePages, 2) : [];
 
   const styleContext = params.project.styleBible
     ? JSON.stringify(params.project.styleBible, null, 2)
-    : "No Style Bible decoded yet — describe a warm, consistent hand-illustrated picture-book style matching the chapter's visual cues.";
+    : "No Style Bible decoded yet — describe a warm, consistent hand-illustrated 2D picture-book art style matching the chapter's visual cues.";
 
   const storyContext = params.chapter.digitizedContent
     ? JSON.stringify(params.chapter.digitizedContent, null, 2)
-    : "No digitized text yet — infer story beats directly from the attached reference pages.";
+    : "No digitized storyline yet — infer scenes, subscenes, and story beats directly from the attached reference pages.";
 
+  const hasScenes = Boolean(params.chapter.digitizedContent?.scenes?.length);
   const targetBeatsInstruction =
     params.beatCount && params.beatCount > 0
-      ? `Produce exactly ${params.beatCount} sequential frame beats covering the entire chapter.`
-      : "Produce 1 frame beat per rhyme stanza or major visual beat (4 to 6 beats covering the entire chapter).";
+      ? `Produce exactly ${params.beatCount} sequential frame beats covering the chapter's scenes and subscenes.`
+      : hasScenes
+      ? "Produce 1 frame beat for EVERY subscene in the chapter's Scenes & Subscenes breakdown, keeping exact sceneNumber and subsceneCode alignment."
+      : "Produce 4 to 6 sequential frame beats organized into Scenes & Subscenes covering the entire chapter.";
 
-  const systemPrompt = `You are a senior storyboard director and AI prompt engineer specializing in converting classic picture books into animated story videos while keeping the book's art style 1-to-1.
+  const systemPrompt = `You are a senior storyboard director and AI prompt engineer converting picture books into animated story videos while preserving the book's 2D art style 1-to-1.
 
-For EVERY beat in the chapter, generate concise, production-ready prompts (2-3 vivid sentences each):
-1. "framePromptTemplate": Still-image generation prompt describing composition, character placement, pose, expression, background, lighting, and the book's exact art style. Include 3-4 editable {{placeholder}} tokens (like {{character_pose}}, {{lighting_accent}}, {{background_detail}}).
-2. "scenePromptTemplate": Video/scene generation prompt (for Runway / Kling / Veo / Sora) describing subtle 2D picture-book animation: character micro-movements, camera motion ({{camera_move}}), environmental motion, synced to the rhyme.
-3. "transitionPromptTemplate": Seamless transition prompt bridging THIS frame into the NEXT frame (visual bridge, camera continuity, dissolve/pan/match-cut/page-turn). For the final beat, write a warm chapter-closing transition.
+For EVERY subscene/frame in the chapter, generate concise, production-ready prompts (2-3 vivid sentences each):
+1. "framePromptTemplate" (Prompt for Generating the Frame — Still Image):
+   - Describes exact composition, character placement, pose, expression, clothing, background, lighting, AND explicitly locks to the book's exact 2D illustration medium, linework, texture, and color palette.
+   - Include 2-4 editable {{placeholder}} tokens (e.g. {{character_pose}}, {{lighting_accent}}, {{background_detail}}).
+2. "scenePromptTemplate" (Prompt for Generating the Scene FROM that Frame — Image-to-Video):
+   - Explicitly written to animate starting FROM the generated still frame above!
+   - Describes exact character micro-movements, camera motion ({{camera_move}}), environmental motion (leaves, water, cloth, dust motes), and timing synced to the rhyme/storyline — while keeping the 2D illustrated style intact (never morphing into 3D).
+3. "transitionPromptTemplate" (Transition Prompt to Next Frame/Subscene):
+   - Describes how the end of this animated scene transitions seamlessly into the next subscene's frame (match-cut, pan, watercolor dissolve, illustrated page turn). For the final frame, write a warm chapter-closing transition.
 4. "placeholders": JSON object mapping EVERY {{placeholder_name}} used to a vivid default value.
 
 Return ONLY valid JSON:
@@ -424,13 +442,17 @@ Return ONLY valid JSON:
   "frames": [
     {
       "index": 1,
-      "title": "Short evocative beat title",
-      "rhymeLine": "The exact rhyme line(s) or story beat for this frame",
+      "sceneNumber": 1,
+      "sceneTitle": "Scene title",
+      "subsceneCode": "1A",
+      "title": "Short evocative frame title",
+      "storylineBeat": "1-sentence storyline action for this subscene",
+      "rhymeLine": "The exact rhyme line(s) or narration for this frame",
       "durationSeconds": 5,
       "cameraMovement": "e.g. Slow gentle push-in",
-      "transitionType": "e.g. Match-cut pan right / Soft watercolor dissolve / Illustrated page turn",
+      "transitionType": "e.g. Soft watercolor dissolve / Match-cut pan right",
       "framePromptTemplate": "...",
-      "scenePromptTemplate": "...",
+      "scenePromptTemplate": "Starting from this frame, ...",
       "transitionPromptTemplate": "...",
       "placeholders": {
         "character_pose": "...",
@@ -440,32 +462,18 @@ Return ONLY valid JSON:
   ]
 }`;
 
-  const userContent: MessageContent =
-    imageParts.length > 0
-      ? [
-          {
-            type: "text",
-            text: `Book: "${params.project.title}" | Chapter ${params.chapter.number}: "${params.chapter.title}"
+  const promptBody = `Book: "${params.project.title}" | Chapter ${params.chapter.number}: "${params.chapter.title}"
 Target Aspect Ratio: ${params.aspectRatio}
 ${targetBeatsInstruction}
 
 --- ART STYLE BIBLE ---
 ${styleContext}
 
---- DIGITIZED STORYLINE & RHYMES ---
-${storyContext}`,
-          },
-          ...imageParts,
-        ]
-      : `Book: "${params.project.title}" | Chapter ${params.chapter.number}: "${params.chapter.title}"
-Target Aspect Ratio: ${params.aspectRatio}
-${targetBeatsInstruction}
-
---- ART STYLE BIBLE ---
-${styleContext}
-
---- DIGITIZED STORYLINE & RHYMES ---
+--- STORYLINE (SCENES, SUBSCENES & RHYMES) ---
 ${storyContext}`;
+
+  const userContent: MessageContent =
+    imageParts.length > 0 ? [{ type: "text", text: promptBody }, ...imageParts] : promptBody;
 
   const preferredModel =
     !needsImages && params.model.endsWith(":free")
@@ -490,12 +498,15 @@ ${storyContext}`;
   }
 
   const parsed = extractJsonFromText<{ frames?: Array<Partial<FrameBeat>> }>(content);
-  const defaultRefIds = params.chapter.referencePages.slice(0, 3).map((p) => p.id);
 
   return (parsed.frames || []).map((f, idx) => ({
     id: crypto.randomUUID(),
     index: f.index ?? idx + 1,
-    title: f.title || `Beat ${idx + 1}`,
+    sceneNumber: f.sceneNumber ?? 1,
+    sceneTitle: f.sceneTitle || `Scene ${f.sceneNumber ?? 1}`,
+    subsceneCode: f.subsceneCode || `${f.sceneNumber ?? 1}${String.fromCharCode(65 + (idx % 26))}`,
+    title: f.title || `Frame ${idx + 1}`,
+    storylineBeat: f.storylineBeat || "",
     rhymeLine: f.rhymeLine || "",
     durationSeconds: Number(f.durationSeconds) || 5,
     aspectRatio: params.aspectRatio,
@@ -505,544 +516,10 @@ ${storyContext}`;
     scenePromptTemplate: f.scenePromptTemplate || "",
     transitionPromptTemplate: f.transitionPromptTemplate || "",
     placeholders:
-      f.placeholders && typeof f.placeholders === "object" ? (f.placeholders as Record<string, string>) : {},
-    referencePageIds: defaultRefIds,
-    generatedImages: [],
-    activeImageId: null,
+      f.placeholders && typeof f.placeholders === "object"
+        ? (f.placeholders as Record<string, string>)
+        : {},
   }));
-}
-
-function usesDedicatedImagesEndpoint(model: string): boolean {
-  return /^(black-forest-labs\/|qwen\/qwen-image|recraft\/|bytedance-seed\/|sourceful\/|meta\/muse|minimax\/|krea\/|microsoft\/mai-image)/i.test(
-    model
-  );
-}
-
-export async function generateStylePreservedFrame(params: {
-  apiKey: string;
-  model: string;
-  frame: FrameBeat;
-  styleBible: StyleBible | null;
-  referencePages: ReferencePage[];
-  aspectRatio: string;
-}): Promise<{ imageUrl: string; promptUsed: string }> {
-  if (!params.apiKey) {
-    throw new Error(
-      "OpenRouter API key is not configured. Click Settings in the top bar and add your OpenRouter API key."
-    );
-  }
-
-  const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
-
-  // Dedicated OpenRouter Images API (/api/v1/images) for FLUX, Qwen Image, Recraft, Seedream, etc.
-  if (usesDedicatedImagesEndpoint(params.model)) {
-    const refDataUrls: string[] = [];
-    for (const page of params.referencePages.slice(0, 4)) {
-      refDataUrls.push(await readAssetAsDataUrl(page.url));
-    }
-
-    const body: Record<string, unknown> = {
-      model: params.model,
-      prompt: fullPrompt,
-      aspect_ratio: params.aspectRatio,
-      output_format: "png",
-      n: 1,
-    };
-    if (refDataUrls.length > 0) {
-      body.input_references = refDataUrls;
-    }
-
-    const response = await fetch(OPENROUTER_IMAGES_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${params.apiKey}`,
-        "Content-Type": "application/json",
-        "HTTP-Referer": "http://localhost:3000",
-        "X-Title": "Storyframe Picture Book Studio",
-      },
-      body: JSON.stringify(body),
-    });
-
-    const text = await response.text();
-    let json: any;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      throw new Error(`OpenRouter Images returned non-JSON (${response.status}): ${text.slice(0, 300)}`);
-    }
-    if (!response.ok) {
-      const errMsg = String(json?.error?.message || json?.message || text.slice(0, 300));
-      throw new Error(`OpenRouter error (${response.status}): ${errMsg}`);
-    }
-
-    const first = json?.data?.[0];
-    const imageSource =
-      first?.url ||
-      (first?.b64_json ? `data:image/png;base64,${first.b64_json}` : null) ||
-      first?.image_url?.url ||
-      null;
-
-    if (!imageSource) {
-      throw new Error(`Image model "${params.model}" returned no image data.`);
-    }
-    return { imageUrl: imageSource, promptUsed: fullPrompt };
-  }
-
-  // Multimodal Chat Completions API for Gemini / OpenAI image models
-  const imageParts = await buildPageImageParts(params.referencePages, 2);
-
-  const userContent: Array<ContentPartText | ContentPartImage> = [
-    {
-      type: "text",
-      text: `You are illustrating a single high-resolution animation keyframe for a picture book adaptation.
-Study the attached reference book page(s) carefully. Your generated image MUST replicate the EXACT illustration medium, brush texture, ink linework, color palette, paper grain, lighting, and character proportions 1-to-1.
-Generate ONLY the clean full-bleed illustration (no printed text, no borders, no watermarks).
-
-${fullPrompt}`,
-    },
-    ...imageParts,
-  ];
-
-  const data = await callOpenRouter({
-    apiKey: params.apiKey,
-    model: params.model,
-    messages: [{ role: "user", content: userContent }],
-    maxTokens: 1024,
-    modalities: ["image", "text"],
-    imageConfig: { aspect_ratio: params.aspectRatio },
-  });
-
-  const message = data?.choices?.[0]?.message;
-  const imageSource = extractImageSourceFromMessage(message);
-
-  if (!imageSource) {
-    const textReply = typeof message?.content === "string" ? message.content.slice(0, 200) : "";
-    throw new Error(
-      `Model "${params.model}" did not return an image. Make sure an image-capable OpenRouter model (e.g. black-forest-labs/flux-3-1-image, qwen/qwen-image-3, or google/gemini-3.1-flash-lite-image) is selected in Settings. ${
-        textReply ? `Model said: ${textReply}` : ""
-      }`
-    );
-  }
-
-  return { imageUrl: imageSource, promptUsed: fullPrompt };
-}
-
-export async function generateFrameWithGemini(params: {
-  apiKey: string;
-  model: string;
-  frame: FrameBeat;
-  styleBible: StyleBible | null;
-  referencePages: ReferencePage[];
-  aspectRatio: string;
-}): Promise<{ imageUrl: string; promptUsed: string }> {
-  if (!params.apiKey) {
-    throw new Error(
-      "Google AI Studio (Gemini) API key is not configured. Open Settings → Google AI Studio (Free) and paste your key from aistudio.google.com/apikey."
-    );
-  }
-
-  const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
-  const parts: Array<Record<string, unknown>> = [
-    {
-      text: `You are illustrating a single high-resolution animation keyframe for a picture book adaptation.
-Study the attached reference book page(s) carefully. Your generated image MUST replicate the EXACT illustration medium, brush texture, ink linework, color palette, paper grain, lighting, and character proportions 1-to-1.
-Generate ONLY the clean full-bleed illustration (no printed text, no borders, no watermarks).
-
-${fullPrompt}`,
-    },
-  ];
-
-  for (const page of params.referencePages.slice(0, 3)) {
-    const dataUrl = await readAssetAsDataUrl(page.url);
-    const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-    if (match) {
-      parts.push({
-        inlineData: {
-          mimeType: match[1],
-          data: match[2],
-        },
-      });
-    }
-  }
-
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    params.model
-  )}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
-
-  async function callGemini(includeAspect: boolean) {
-    const generationConfig: Record<string, unknown> = {
-      responseModalities: ["IMAGE", "TEXT"],
-    };
-    if (includeAspect && params.aspectRatio) {
-      generationConfig.imageConfig = { aspectRatio: params.aspectRatio };
-    }
-    const res = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ role: "user", parts }],
-        generationConfig,
-      }),
-      signal: AbortSignal.timeout(90_000),
-    });
-    const text = await res.text();
-    let json: any;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      throw new Error(`Gemini API returned non-JSON (${res.status}): ${text.slice(0, 250)}`);
-    }
-    return { ok: res.ok, status: res.status, json, text };
-  }
-
-  let result = await callGemini(true);
-  if (!result.ok && result.status === 400 && /imageConfig|aspectRatio/i.test(result.text)) {
-    result = await callGemini(false);
-  }
-  if (!result.ok) {
-    const msg = result.json?.error?.message || result.text.slice(0, 300);
-    throw new Error(`Google AI Studio error (${result.status}): ${msg}`);
-  }
-
-  const candParts: any[] = result.json?.candidates?.[0]?.content?.parts || [];
-  const imgPart = candParts.find((p) => p?.inlineData?.data);
-  if (!imgPart) {
-    const textPart = candParts.find((p) => p?.text)?.text || "";
-    throw new Error(
-      `Gemini model "${params.model}" did not return an image. ${
-        textPart ? `Model said: ${String(textPart).slice(0, 180)}` : ""
-      }`
-    );
-  }
-
-  const mime = imgPart.inlineData.mimeType || "image/png";
-  return {
-    imageUrl: `data:${mime};base64,${imgPart.inlineData.data}`,
-    promptUsed: fullPrompt,
-  };
-}
-
-export async function generateFrameWithHuggingFace(params: {
-  apiKey: string;
-  model: string;
-  frame: FrameBeat;
-  styleBible: StyleBible | null;
-  aspectRatio: string;
-}): Promise<{ imageUrl: string; promptUsed: string }> {
-  if (!params.apiKey) {
-    throw new Error(
-      "Hugging Face token is not configured. Open Settings → Hugging Face and paste your token from huggingface.co/settings/tokens."
-    );
-  }
-
-  const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
-  const [w, h] = aspectToDimensions(params.aspectRatio);
-
-  // Discover live Inference Provider mapping (e.g. fal-ai or hf-inference) from HF Hub
-  let providerName = "hf-inference";
-  let providerId = params.model;
-  try {
-    const metaRes = await fetch(
-      `https://huggingface.co/api/models/${params.model}?expand[]=inferenceProviderMapping`,
-      { signal: AbortSignal.timeout(10_000) }
-    );
-    if (metaRes.ok) {
-      const meta = await metaRes.json();
-      const mapping = meta?.inferenceProviderMapping || {};
-      if (mapping["fal-ai"]?.status === "live" && mapping["fal-ai"]?.providerId) {
-        providerName = "fal-ai";
-        providerId = mapping["fal-ai"].providerId;
-      } else if (mapping["hf-inference"]?.status === "live" && mapping["hf-inference"]?.providerId) {
-        providerName = "hf-inference";
-        providerId = mapping["hf-inference"].providerId;
-      }
-    }
-  } catch {
-    // Fallback to hf-inference
-  }
-
-  if (providerName === "fal-ai") {
-    const endpoint = `https://router.huggingface.co/fal-ai/${providerId}`;
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${params.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        prompt: fullPrompt,
-        image_size: { width: w, height: h },
-      }),
-      signal: AbortSignal.timeout(90_000),
-    });
-
-    const text = await response.text();
-    let json: any;
-    try {
-      json = JSON.parse(text);
-    } catch {
-      throw new Error(`Hugging Face (${providerName}) returned non-JSON (${response.status}): ${text.slice(0, 250)}`);
-    }
-    if (!response.ok) {
-      throw new Error(
-        `Hugging Face error (${response.status}): ${json?.error || json?.message || text.slice(0, 250)}`
-      );
-    }
-    const imgUrl = json?.images?.[0]?.url || json?.image?.url || json?.url;
-    if (!imgUrl) {
-      throw new Error(`Hugging Face (${params.model}) returned no image URL.`);
-    }
-    return { imageUrl: imgUrl, promptUsed: fullPrompt };
-  }
-
-  const endpoint = `https://router.huggingface.co/hf-inference/models/${providerId}`;
-  const response = await fetch(endpoint, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${params.apiKey}`,
-      "Content-Type": "application/json",
-      Accept: "image/png",
-    },
-    body: JSON.stringify({
-      inputs: fullPrompt,
-      parameters: { width: w, height: h },
-    }),
-    signal: AbortSignal.timeout(90_000),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text();
-    let msg = errText.slice(0, 300);
-    try {
-      const parsed = JSON.parse(errText);
-      msg = parsed.error || parsed.message || msg;
-    } catch {}
-    throw new Error(`Hugging Face error (${response.status}): ${msg}`);
-  }
-
-  const contentType = response.headers.get("content-type") || "image/png";
-  if (!contentType.startsWith("image/")) {
-    const errText = await response.text();
-    throw new Error(`Hugging Face returned non-image response: ${errText.slice(0, 250)}`);
-  }
-
-  const buf = Buffer.from(await response.arrayBuffer());
-  return {
-    imageUrl: `data:${contentType};base64,${buf.toString("base64")}`,
-    promptUsed: fullPrompt,
-  };
-}
-
-export async function generateFrameWithPollinations(params: {
-  model: string;
-  frame: FrameBeat;
-  styleBible: StyleBible | null;
-  aspectRatio: string;
-}): Promise<{ imageUrl: string; promptUsed: string }> {
-  const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
-  const [w, h] = aspectToDimensions(params.aspectRatio);
-
-  // Build a crisp <= 900-char prompt for URL-based GET requests while keeping Style Bible + Frame details
-  const compactParts: string[] = [];
-  if (params.styleBible?.artMedium) {
-    compactParts.push(`Children's picture book illustration in ${params.styleBible.artMedium}.`);
-  } else {
-    compactParts.push("Hand-painted 2D children's picture book illustration, warm painterly storybook art.");
-  }
-  if (params.styleBible?.styleLockPrompt) {
-    compactParts.push(params.styleBible.styleLockPrompt.slice(0, 260));
-  }
-  const resolvedFrame = params.frame.framePromptTemplate.replace(
-    /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g,
-    (full, key: string) => params.frame.placeholders?.[key]?.trim() || full
-  );
-  compactParts.push(resolvedFrame.slice(0, 480));
-  compactParts.push("No text, no watermarks, clean full-bleed 2D book illustration.");
-
-  const compactPrompt = compactParts.join(" ").replace(/\s+/g, " ").trim().slice(0, 900);
-  const seed = Math.floor(Math.random() * 1_000_000_000);
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(
-    compactPrompt
-  )}?width=${w}&height=${h}&model=${encodeURIComponent(params.model || "flux")}&seed=${seed}&nologo=true`;
-
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(90_000),
-  });
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    throw new Error(`Pollinations error (${response.status}): ${errText.slice(0, 200)}`);
-  }
-
-  const contentType = response.headers.get("content-type") || "image/jpeg";
-  if (!contentType.startsWith("image/")) {
-    const errText = await response.text().catch(() => "");
-    throw new Error(`Pollinations returned non-image response: ${errText.slice(0, 200)}`);
-  }
-
-  const buf = Buffer.from(await response.arrayBuffer());
-  return {
-    imageUrl: `data:${contentType};base64,${buf.toString("base64")}`,
-    promptUsed: fullPrompt,
-  };
-}
-
-export async function generateFrameWithAiHorde(params: {
-  apiKey: string;
-  model: string;
-  frame: FrameBeat;
-  styleBible: StyleBible | null;
-  aspectRatio: string;
-}): Promise<{ imageUrl: string; promptUsed: string }> {
-  const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
-  const resolvedFrame = params.frame.framePromptTemplate.replace(
-    /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g,
-    (full, key: string) => params.frame.placeholders?.[key]?.trim() || full
-  );
-
-  const positiveParts: string[] = [];
-  if (params.styleBible?.artMedium) {
-    positiveParts.push(`Children's picture book illustration in ${params.styleBible.artMedium}.`);
-  } else {
-    positiveParts.push("Hand-painted 2D children's picture book illustration.");
-  }
-  if (params.styleBible?.styleLockPrompt) {
-    positiveParts.push(params.styleBible.styleLockPrompt.slice(0, 300));
-  }
-  positiveParts.push(resolvedFrame);
-
-  const negative =
-    params.styleBible?.negativeConstraints ||
-    "text, watermark, signature, 3D CGI, photorealistic, blurry, low quality";
-  const hordePrompt = `${positiveParts.join(" ").replace(/\s+/g, " ").trim()} ### ${negative}`;
-
-  // AI Horde anonymous tier works cleanly up to 768x512 (multiples of 64)
-  const [rawW, rawH] = aspectToDimensions(params.aspectRatio);
-  const scale = Math.min(1, 768 / Math.max(rawW, rawH));
-  const width = Math.max(512, Math.round((rawW * scale) / 64) * 64);
-  const height = Math.max(512, Math.round((rawH * scale) / 64) * 64);
-  const isTurboOrSchnell = /schnell|turbo/i.test(params.model);
-  const steps = isTurboOrSchnell ? 8 : 20;
-
-  const key = params.apiKey?.trim() || "0000000000";
-  const headers = {
-    apikey: key,
-    "Client-Agent": "Storyframe:1.0:local",
-    "Content-Type": "application/json",
-  };
-
-  const submitRes = await fetch("https://aihorde.net/api/v2/generate/async", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      prompt: hordePrompt,
-      models: [params.model || "AlbedoBase XL (SDXL)"],
-      params: {
-        width,
-        height,
-        steps,
-        n: 1,
-      },
-      nsfw: false,
-      censor_nsfw: true,
-      r2: true,
-    }),
-    signal: AbortSignal.timeout(20_000),
-  });
-
-  const submitJson = await submitRes.json().catch(() => ({}));
-  if (!submitRes.ok || !submitJson.id) {
-    throw new Error(
-      `AI Horde error (${submitRes.status}): ${submitJson.message || JSON.stringify(submitJson).slice(0, 200)}`
-    );
-  }
-
-  const jobId: string = submitJson.id;
-  const maxPolls = 45; // up to ~135s
-  for (let i = 0; i < maxPolls; i++) {
-    await new Promise((r) => setTimeout(r, 3000));
-    const checkRes = await fetch(`https://aihorde.net/api/v2/generate/check/${jobId}`, {
-      headers: { "Client-Agent": "Storyframe:1.0:local" },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!checkRes.ok) continue;
-    const check = await checkRes.json();
-    if (check.faulted || !check.is_possible) {
-      throw new Error(
-        `AI Horde could not fulfill "${params.model}" right now (no worker available). Try another model or Free FLUX.`
-      );
-    }
-    if (check.done) break;
-  }
-
-  const statusRes = await fetch(`https://aihorde.net/api/v2/generate/status/${jobId}`, {
-    headers: { "Client-Agent": "Storyframe:1.0:local" },
-    signal: AbortSignal.timeout(15_000),
-  });
-  const statusJson = await statusRes.json().catch(() => ({}));
-  const gen = statusJson?.generations?.[0];
-  if (!gen?.img) {
-    throw new Error(
-      `AI Horde job timed out in queue (ETA was long on anonymous tier). Tip: get a free key at aihorde.net/register for priority, or switch back to Free FLUX.`
-    );
-  }
-
-  const imageUrl =
-    gen.img.startsWith("http://") || gen.img.startsWith("https://")
-      ? gen.img
-      : `data:image/webp;base64,${gen.img}`;
-
-  return { imageUrl, promptUsed: fullPrompt };
-}
-
-function aspectToDimensions(ratio: string): [number, number] {
-  switch (ratio) {
-    case "16:9":
-      return [1024, 576];
-    case "4:3":
-      return [1024, 768];
-    case "3:2":
-      return [1024, 680];
-    case "9:16":
-      return [576, 1024];
-    case "2:3":
-      return [680, 1024];
-    default:
-      return [1024, 1024];
-  }
-}
-
-function extractImageSourceFromMessage(message: any): string | null {
-  if (!message) return null;
-
-  // Standard OpenRouter normalized format: message.images[0].image_url.url
-  if (Array.isArray(message.images) && message.images.length > 0) {
-    const first = message.images[0];
-    if (typeof first === "string") return first;
-    if (first?.image_url?.url) return first.image_url.url;
-    if (first?.url) return first.url;
-    if (first?.b64_json) return `data:image/png;base64,${first.b64_json}`;
-  }
-
-  // Multimodal content array format
-  if (Array.isArray(message.content)) {
-    for (const part of message.content) {
-      if (part?.type === "image_url" && part?.image_url?.url) {
-        return part.image_url.url;
-      }
-      if (part?.type === "image" && part?.url) {
-        return part.url;
-      }
-    }
-  }
-
-  // Fallback: base64 data URI inside string content
-  if (typeof message.content === "string") {
-    const dataUriMatch = message.content.match(/data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+/);
-    if (dataUriMatch) return dataUriMatch[0];
-  }
-
-  return null;
 }
 
 export async function chatWithDirector(params: {
@@ -1058,25 +535,27 @@ export async function chatWithDirector(params: {
     ? `Art Medium: ${params.project.styleBible.artMedium}
 Linework & Texture: ${params.project.styleBible.lineworkAndTexture}
 Style Lock: ${params.project.styleBible.styleLockPrompt}
-Characters: ${params.project.styleBible.characters.map((c) => `${c.name} (${c.visualDescription})`).join("; ")}`
+Characters: ${params.project.styleBible.characters
+        .map((c) => `${c.name} (${c.visualDescription})`)
+        .join("; ")}`
     : "No Style Bible decoded yet.";
 
   const chapterSummary = params.chapter
     ? `Active Chapter ${params.chapter.number}: "${params.chapter.title}"
 Reference Pages: ${params.chapter.referencePages.length}
-Digitized Story Summary: ${params.chapter.digitizedContent?.storySummary || "Not digitized yet"}
-Rhymes Count: ${params.chapter.digitizedContent?.rhymes.length || 0}
-Generated Frame Beats: ${params.chapter.frames
+Story Summary: ${params.chapter.digitizedContent?.storySummary || "Not written yet"}
+Scenes: ${params.chapter.digitizedContent?.scenes?.length || 0}
+Generated Frame Prompts: ${params.chapter.frames
         .map(
           (f) =>
-            `[Frame ${f.index}: ${f.title} | Rhyme: "${f.rhymeLine}" | Transition: ${f.transitionType}]`
+            `[Frame ${f.index} (${f.subsceneCode || "—"}): ${f.title} | Rhyme: "${f.rhymeLine}"]`
         )
         .join("\n")}`
     : "No active chapter selected.";
 
-  const systemPrompt = `You are the AI Director inside Storyframe, collaborating with a creative team digitizing the picture book "${params.project.title}".
-Your mission: help the team preserve the book's art style 1-to-1, refine rhymes and pacing, sharpen frame generation prompts, scene/video motion prompts, and seamless transitions between frames.
-Keep replies concise, actionable, and creative. When suggesting a revised prompt, format it clearly so the team can copy or apply it right away.
+  const systemPrompt = `You are the AI Director inside Storyframe, collaborating with a creative team adapting the picture book "${params.project.title}".
+Your mission: help the team write crisp scene & subscene storylines, preserve the book's art style 1-to-1 in frame generation prompts, craft image-to-video scene generation prompts animated from each frame, and polish transitions.
+Keep replies concise, actionable, and copy-ready.
 
 --- BOOK STYLE BIBLE ---
 ${styleSummary}
@@ -1089,16 +568,20 @@ ${chapterSummary}`;
     content: m.role === "user" ? `[${m.authorName}]: ${m.content}` : m.content,
   }));
 
+  const preferredModel = params.model.endsWith(":free")
+    ? "nvidia/nemotron-3.5-lightning:free"
+    : params.model;
+
   const data = await callOpenRouter({
     apiKey: params.apiKey,
-    model: params.model,
+    model: preferredModel,
     messages: [
       { role: "system", content: systemPrompt },
       ...recentHistory,
       { role: "user", content: `[${params.authorName}]: ${params.userMessage}` },
     ],
     temperature: 0.6,
-    maxTokens: 1024,
+    maxTokens: 1200,
   });
 
   const content = data?.choices?.[0]?.message?.content;
