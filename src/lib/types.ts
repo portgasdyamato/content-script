@@ -124,7 +124,7 @@ export interface BookProject {
   updatedAt: string;
 }
 
-export type ImageProvider = "openrouter" | "gemini" | "huggingface";
+export type ImageProvider = "pollinations" | "openrouter" | "gemini" | "huggingface";
 
 export interface AppSettings {
   openRouterApiKey: string;
@@ -135,6 +135,7 @@ export interface AppSettings {
   imageModel: string;
   geminiImageModel: string;
   hfImageModel: string;
+  pollinationsModel: string;
   defaultAspectRatio: string;
 }
 
@@ -151,6 +152,7 @@ export interface PublicAppSettings {
   imageModel: string;
   geminiImageModel: string;
   hfImageModel: string;
+  pollinationsModel: string;
   defaultAspectRatio: string;
 }
 
@@ -162,6 +164,7 @@ export const DEFAULT_VISION_MODEL = "google/gemma-4-26b-a4b-it:free";
 export const DEFAULT_IMAGE_MODEL = "google/gemini-3.1-flash-lite-image";
 export const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image";
 export const DEFAULT_HF_IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell";
+export const DEFAULT_POLLINATIONS_MODEL = "flux";
 export const DEFAULT_ASPECT_RATIO = "16:9";
 
 export const RECOMMENDED_VISION_MODELS = [
@@ -193,6 +196,11 @@ export const RECOMMENDED_HF_IMAGE_MODELS = [
   { id: "Qwen/Qwen-Image", label: "Qwen Image (Detailed 2D Illustrations & Text)" },
   { id: "Tongyi-MAI/Z-Image-Turbo", label: "Z-Image Turbo (Fast & Economical)" },
   { id: "stabilityai/stable-diffusion-3-medium-diffusers", label: "Stable Diffusion 3 Medium" },
+];
+
+export const RECOMMENDED_POLLINATIONS_MODELS = [
+  { id: "flux", label: "FLUX (High-Quality 2D Storybook — Free, No Card)" },
+  { id: "turbo", label: "Turbo (Ultra-Fast Generation — Free, No Card)" },
 ];
 
 export const ASPECT_RATIOS = ["16:9", "4:3", "3:2", "1:1", "9:16", "2:3"];

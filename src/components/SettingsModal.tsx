@@ -9,6 +9,7 @@ import {
   RECOMMENDED_GEMINI_IMAGE_MODELS,
   RECOMMENDED_HF_IMAGE_MODELS,
   RECOMMENDED_IMAGE_MODELS,
+  RECOMMENDED_POLLINATIONS_MODELS,
   RECOMMENDED_VISION_MODELS,
 } from "@/lib/types";
 
@@ -43,6 +44,9 @@ export default function SettingsModal({
   const [hfImageModel, setHfImageModel] = useState(
     settings?.hfImageModel || RECOMMENDED_HF_IMAGE_MODELS[0].id
   );
+  const [pollinationsModel, setPollinationsModel] = useState(
+    settings?.pollinationsModel || RECOMMENDED_POLLINATIONS_MODELS[0].id
+  );
   const [aspectRatio, setAspectRatio] = useState(settings?.defaultAspectRatio || "16:9");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,6 +59,7 @@ export default function SettingsModal({
       setImageModel(settings.imageModel);
       setGeminiImageModel(settings.geminiImageModel || RECOMMENDED_GEMINI_IMAGE_MODELS[0].id);
       setHfImageModel(settings.hfImageModel || RECOMMENDED_HF_IMAGE_MODELS[0].id);
+      setPollinationsModel(settings.pollinationsModel || RECOMMENDED_POLLINATIONS_MODELS[0].id);
       setAspectRatio(settings.defaultAspectRatio);
     }
   }, [settings, open]);
@@ -74,6 +79,7 @@ export default function SettingsModal({
         imageModel: imageModel.trim(),
         geminiImageModel: geminiImageModel.trim(),
         hfImageModel: hfImageModel.trim(),
+        pollinationsModel: pollinationsModel.trim(),
         defaultAspectRatio: aspectRatio,
       };
       if (apiKeyInput.trim()) payload.openRouterApiKey = apiKeyInput.trim();
@@ -198,11 +204,12 @@ export default function SettingsModal({
                 <ImageIcon className="h-4 w-4 text-[#2B6E52]" />
                 Step 04 Frame Image Generation Provider
               </label>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                 {[
-                  { id: "gemini" as ImageProvider, label: "Google AI Studio", sub: "Free · 1-to-1 Ref Lock" },
-                  { id: "huggingface" as ImageProvider, label: "Hugging Face", sub: "Free · FLUX / SDXL" },
-                  { id: "openrouter" as ImageProvider, label: "OpenRouter", sub: "Paid ($1+ balance)" },
+                  { id: "pollinations" as ImageProvider, label: "Free FLUX", sub: "No Card · No Key" },
+                  { id: "gemini" as ImageProvider, label: "Google AI Studio", sub: "1-to-1 Ref Lock" },
+                  { id: "huggingface" as ImageProvider, label: "Hugging Face", sub: "FLUX / Qwen" },
+                  { id: "openrouter" as ImageProvider, label: "OpenRouter", sub: "FLUX 3.1 / Recraft" },
                 ].map((opt) => (
                   <button
                     key={opt.id}
@@ -222,6 +229,31 @@ export default function SettingsModal({
             </div>
 
             {/* Provider-specific key & model */}
+            {imageProvider === "pollinations" && (
+              <div className="space-y-2.5 pt-1">
+                <div className="rounded-lg border border-[#2B6E52]/25 bg-[#2B6E52]/8 px-3 py-2 text-xs text-[#1F543D]">
+                  <strong>100% Free — No credit card or API key required.</strong> Uses your book&apos;s
+                  Style Bible and resolved frame prompts to generate 2D storybook frames via FLUX.
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {RECOMMENDED_POLLINATIONS_MODELS.map((m) => (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setPollinationsModel(m.id)}
+                      className={`rounded-lg border px-2.5 py-1 text-[11px] transition ${
+                        pollinationsModel === m.id
+                          ? "border-[#2B6E52] bg-[#2B6E52]/10 font-semibold text-[#1F543D]"
+                          : "border-[#E6DDD0] bg-white text-[#5D5247]"
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {imageProvider === "gemini" && (
               <div className="space-y-3 pt-1">
                 <div className="flex items-center justify-between">

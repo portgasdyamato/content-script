@@ -25,6 +25,8 @@ export async function POST(request: Request) {
       geminiImageModel:
         typeof body.geminiImageModel === "string" ? body.geminiImageModel : undefined,
       hfImageModel: typeof body.hfImageModel === "string" ? body.hfImageModel : undefined,
+      pollinationsModel:
+        typeof body.pollinationsModel === "string" ? body.pollinationsModel : undefined,
       defaultAspectRatio:
         typeof body.defaultAspectRatio === "string" ? body.defaultAspectRatio : undefined,
     });

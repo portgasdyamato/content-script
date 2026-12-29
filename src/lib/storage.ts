@@ -9,6 +9,7 @@ import {
   DEFAULT_GEMINI_IMAGE_MODEL,
   DEFAULT_HF_IMAGE_MODEL,
   DEFAULT_IMAGE_MODEL,
+  DEFAULT_POLLINATIONS_MODEL,
   DEFAULT_VISION_MODEL,
   ImageProvider,
   PublicAppSettings,
@@ -80,8 +81,15 @@ function maskKey(key: string): string {
 }
 
 function normalizeProvider(val: unknown): ImageProvider {
-  if (val === "gemini" || val === "huggingface" || val === "openrouter") return val;
-  return "openrouter";
+  if (
+    val === "pollinations" ||
+    val === "gemini" ||
+    val === "huggingface" ||
+    val === "openrouter"
+  ) {
+    return val;
+  }
+  return "pollinations";
 }
 
 export async function readSettings(): Promise<AppSettings> {
@@ -103,6 +111,7 @@ export async function readSettings(): Promise<AppSettings> {
       imageModel: RETIRED_IMAGE_MODELS.has(rawImage) ? DEFAULT_IMAGE_MODEL : rawImage,
       geminiImageModel: parsed.geminiImageModel?.trim() || DEFAULT_GEMINI_IMAGE_MODEL,
       hfImageModel: parsed.hfImageModel?.trim() || DEFAULT_HF_IMAGE_MODEL,
+      pollinationsModel: parsed.pollinationsModel?.trim() || DEFAULT_POLLINATIONS_MODEL,
       defaultAspectRatio: parsed.defaultAspectRatio?.trim() || DEFAULT_ASPECT_RATIO,
     };
   } catch {
@@ -110,11 +119,12 @@ export async function readSettings(): Promise<AppSettings> {
       openRouterApiKey: envKey,
       geminiApiKey: envGemini,
       huggingFaceApiKey: envHf,
-      imageProvider: "openrouter",
+      imageProvider: "pollinations",
       visionModel: DEFAULT_VISION_MODEL,
       imageModel: DEFAULT_IMAGE_MODEL,
       geminiImageModel: DEFAULT_GEMINI_IMAGE_MODEL,
       hfImageModel: DEFAULT_HF_IMAGE_MODEL,
+      pollinationsModel: DEFAULT_POLLINATIONS_MODEL,
       defaultAspectRatio: DEFAULT_ASPECT_RATIO,
     };
   }
@@ -141,6 +151,7 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<Publi
     imageModel: partial.imageModel?.trim() || current.imageModel,
     geminiImageModel: partial.geminiImageModel?.trim() || current.geminiImageModel,
     hfImageModel: partial.hfImageModel?.trim() || current.hfImageModel,
+    pollinationsModel: partial.pollinationsModel?.trim() || current.pollinationsModel,
     defaultAspectRatio: partial.defaultAspectRatio?.trim() || current.defaultAspectRatio,
   };
   await atomicWriteJson(SETTINGS_PATH, next);
@@ -163,6 +174,7 @@ export function toPublicSettings(settings: AppSettings): PublicAppSettings {
     imageModel: settings.imageModel,
     geminiImageModel: settings.geminiImageModel,
     hfImageModel: settings.hfImageModel,
+    pollinationsModel: settings.pollinationsModel,
     defaultAspectRatio: settings.defaultAspectRatio,
   };
 }

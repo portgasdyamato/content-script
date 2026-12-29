@@ -354,7 +354,9 @@ export default function StudioClient({
                   chapter={activeChapter}
                   memberName={memberName}
                   imageModel={
-                    settings.imageProvider === "gemini"
+                    settings.imageProvider === "pollinations"
+                      ? `Free FLUX (No Card) · ${settings.pollinationsModel}`
+                      : settings.imageProvider === "gemini"
                       ? `Google AI Studio · ${settings.geminiImageModel}`
                       : settings.imageProvider === "huggingface"
                       ? `Hugging Face · ${settings.hfImageModel}`

@@ -3,6 +3,7 @@ import { getProject, mutateDb, readSettings, saveGeneratedImage } from "@/lib/st
 import {
   generateFrameWithGemini,
   generateFrameWithHuggingFace,
+  generateFrameWithPollinations,
   generateStylePreservedFrame,
 } from "@/lib/openrouter";
 import { GeneratedFrameImage } from "@/lib/types";
@@ -47,7 +48,15 @@ export async function POST(
     let generated: { imageUrl: string; promptUsed: string };
     let usedModelLabel: string;
 
-    if (settings.imageProvider === "gemini") {
+    if (settings.imageProvider === "pollinations") {
+      usedModelLabel = `free:${settings.pollinationsModel}`;
+      generated = await generateFrameWithPollinations({
+        model: settings.pollinationsModel,
+        frame,
+        styleBible: project.styleBible,
+        aspectRatio,
+      });
+    } else if (settings.imageProvider === "gemini") {
       usedModelLabel = `gemini:${settings.geminiImageModel}`;
       generated = await generateFrameWithGemini({
         apiKey: settings.geminiApiKey,

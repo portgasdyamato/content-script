@@ -833,6 +833,60 @@ export async function generateFrameWithHuggingFace(params: {
   };
 }
 
+export async function generateFrameWithPollinations(params: {
+  model: string;
+  frame: FrameBeat;
+  styleBible: StyleBible | null;
+  aspectRatio: string;
+}): Promise<{ imageUrl: string; promptUsed: string }> {
+  const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
+  const [w, h] = aspectToDimensions(params.aspectRatio);
+
+  // Build a crisp <= 900-char prompt for URL-based GET requests while keeping Style Bible + Frame details
+  const compactParts: string[] = [];
+  if (params.styleBible?.artMedium) {
+    compactParts.push(`Children's picture book illustration in ${params.styleBible.artMedium}.`);
+  } else {
+    compactParts.push("Hand-painted 2D children's picture book illustration, warm painterly storybook art.");
+  }
+  if (params.styleBible?.styleLockPrompt) {
+    compactParts.push(params.styleBible.styleLockPrompt.slice(0, 260));
+  }
+  const resolvedFrame = params.frame.framePromptTemplate.replace(
+    /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g,
+    (full, key: string) => params.frame.placeholders?.[key]?.trim() || full
+  );
+  compactParts.push(resolvedFrame.slice(0, 480));
+  compactParts.push("No text, no watermarks, clean full-bleed 2D book illustration.");
+
+  const compactPrompt = compactParts.join(" ").replace(/\s+/g, " ").trim().slice(0, 900);
+  const seed = Math.floor(Math.random() * 1_000_000_000);
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(
+    compactPrompt
+  )}?width=${w}&height=${h}&model=${encodeURIComponent(params.model || "flux")}&seed=${seed}&nologo=true`;
+
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(90_000),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(`Pollinations error (${response.status}): ${errText.slice(0, 200)}`);
+  }
+
+  const contentType = response.headers.get("content-type") || "image/jpeg";
+  if (!contentType.startsWith("image/")) {
+    const errText = await response.text().catch(() => "");
+    throw new Error(`Pollinations returned non-image response: ${errText.slice(0, 200)}`);
+  }
+
+  const buf = Buffer.from(await response.arrayBuffer());
+  return {
+    imageUrl: `data:${contentType};base64,${buf.toString("base64")}`,
+    promptUsed: fullPrompt,
+  };
+}
+
 function aspectToDimensions(ratio: string): [number, number] {
   switch (ratio) {
     case "16:9":
