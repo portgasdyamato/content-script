@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { getProject, mutateDb, readSettings, saveGeneratedImage } from "@/lib/storage";
-import { generateStylePreservedFrame } from "@/lib/openrouter";
+import {
+  generateFrameWithGemini,
+  generateFrameWithHuggingFace,
+  generateStylePreservedFrame,
+} from "@/lib/openrouter";
 import { GeneratedFrameImage } from "@/lib/types";
 
 export async function POST(
@@ -40,20 +44,45 @@ export async function POST(
     const effectiveRefs =
       referencePages.length > 0 ? referencePages : chapter.referencePages.slice(0, 3);
 
-    const { imageUrl, promptUsed } = await generateStylePreservedFrame({
-      apiKey: settings.openRouterApiKey,
-      model: settings.imageModel,
-      frame,
-      styleBible: project.styleBible,
-      referencePages: effectiveRefs,
-      aspectRatio,
-    });
+    let generated: { imageUrl: string; promptUsed: string };
+    let usedModelLabel: string;
+
+    if (settings.imageProvider === "gemini") {
+      usedModelLabel = `gemini:${settings.geminiImageModel}`;
+      generated = await generateFrameWithGemini({
+        apiKey: settings.geminiApiKey,
+        model: settings.geminiImageModel,
+        frame,
+        styleBible: project.styleBible,
+        referencePages: effectiveRefs,
+        aspectRatio,
+      });
+    } else if (settings.imageProvider === "huggingface") {
+      usedModelLabel = `hf:${settings.hfImageModel}`;
+      generated = await generateFrameWithHuggingFace({
+        apiKey: settings.huggingFaceApiKey,
+        model: settings.hfImageModel,
+        frame,
+        styleBible: project.styleBible,
+        aspectRatio,
+      });
+    } else {
+      usedModelLabel = settings.imageModel;
+      generated = await generateStylePreservedFrame({
+        apiKey: settings.openRouterApiKey,
+        model: settings.imageModel,
+        frame,
+        styleBible: project.styleBible,
+        referencePages: effectiveRefs,
+        aspectRatio,
+      });
+    }
 
     const saved = await saveGeneratedImage({
       projectId: id,
       chapterId,
       frameId,
-      imageSource: imageUrl,
+      imageSource: generated.imageUrl,
     });
 
     const now = new Date().toISOString();
@@ -61,8 +90,8 @@ export async function POST(
       id: saved.id,
       filename: saved.filename,
       url: saved.url,
-      promptUsed,
-      model: settings.imageModel,
+      promptUsed: generated.promptUsed,
+      model: usedModelLabel,
       aspectRatio,
       referencePageIds: effectiveRefs.map((r) => r.id),
       createdBy,

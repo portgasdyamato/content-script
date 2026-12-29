@@ -14,9 +14,17 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const updated = await saveSettings({
-      openRouterApiKey: typeof body.openRouterApiKey === "string" ? body.openRouterApiKey : undefined,
+      openRouterApiKey:
+        typeof body.openRouterApiKey === "string" ? body.openRouterApiKey : undefined,
+      geminiApiKey: typeof body.geminiApiKey === "string" ? body.geminiApiKey : undefined,
+      huggingFaceApiKey:
+        typeof body.huggingFaceApiKey === "string" ? body.huggingFaceApiKey : undefined,
+      imageProvider: typeof body.imageProvider === "string" ? (body.imageProvider as any) : undefined,
       visionModel: typeof body.visionModel === "string" ? body.visionModel : undefined,
       imageModel: typeof body.imageModel === "string" ? body.imageModel : undefined,
+      geminiImageModel:
+        typeof body.geminiImageModel === "string" ? body.geminiImageModel : undefined,
+      hfImageModel: typeof body.hfImageModel === "string" ? body.hfImageModel : undefined,
       defaultAspectRatio:
         typeof body.defaultAspectRatio === "string" ? body.defaultAspectRatio : undefined,
     });

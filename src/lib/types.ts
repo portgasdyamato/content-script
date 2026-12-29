@@ -124,10 +124,17 @@ export interface BookProject {
   updatedAt: string;
 }
 
+export type ImageProvider = "openrouter" | "gemini" | "huggingface";
+
 export interface AppSettings {
   openRouterApiKey: string;
+  geminiApiKey: string;
+  huggingFaceApiKey: string;
+  imageProvider: ImageProvider;
   visionModel: string;
   imageModel: string;
+  geminiImageModel: string;
+  hfImageModel: string;
   defaultAspectRatio: string;
 }
 
@@ -135,8 +142,15 @@ export interface PublicAppSettings {
   hasApiKey: boolean;
   maskedApiKey: string;
   envKeyActive: boolean;
+  hasGeminiKey: boolean;
+  maskedGeminiKey: string;
+  hasHfKey: boolean;
+  maskedHfKey: string;
+  imageProvider: ImageProvider;
   visionModel: string;
   imageModel: string;
+  geminiImageModel: string;
+  hfImageModel: string;
   defaultAspectRatio: string;
 }
 
@@ -146,6 +160,8 @@ export interface DatabaseSchema {
 
 export const DEFAULT_VISION_MODEL = "google/gemma-4-26b-a4b-it:free";
 export const DEFAULT_IMAGE_MODEL = "google/gemini-3.1-flash-lite-image";
+export const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image";
+export const DEFAULT_HF_IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell";
 export const DEFAULT_ASPECT_RATIO = "16:9";
 
 export const RECOMMENDED_VISION_MODELS = [
@@ -164,6 +180,18 @@ export const RECOMMENDED_IMAGE_MODELS = [
   { id: "recraft/recraft-v4-styles", label: "Recraft v4 Styles (2D Style-Locked Illustration)" },
   { id: "google/gemini-3.1-flash-lite-image", label: "Gemini 3.1 Flash Lite Image (Low-Cost 1-to-1)" },
   { id: "google/gemini-nano-banana-3", label: "Gemini Nano Banana 3 (Flagship 1-to-1)" },
+];
+
+export const RECOMMENDED_GEMINI_IMAGE_MODELS = [
+  { id: "gemini-2.5-flash-image", label: "Gemini 2.5 Flash Image (1-to-1 Ref Style Lock)" },
+  { id: "gemini-3.1-flash-image-preview", label: "Gemini 3.1 Flash Image Preview" },
+  { id: "gemini-2.0-flash-exp-image-generation", label: "Gemini 2.0 Flash Exp Image Gen" },
+];
+
+export const RECOMMENDED_HF_IMAGE_MODELS = [
+  { id: "black-forest-labs/FLUX.1-schnell", label: "FLUX.1 Schnell (Fast 2D Generation)" },
+  { id: "stabilityai/stable-diffusion-xl-base-1.0", label: "Stable Diffusion XL (2D Illustration Styles)" },
+  { id: "Qwen/Qwen-Image", label: "Qwen Image (Detailed Illustrations)" },
 ];
 
 export const ASPECT_RATIOS = ["16:9", "4:3", "3:2", "1:1", "9:16", "2:3"];

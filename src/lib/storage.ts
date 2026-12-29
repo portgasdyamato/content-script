@@ -6,8 +6,11 @@ import {
   BookProject,
   DatabaseSchema,
   DEFAULT_ASPECT_RATIO,
+  DEFAULT_GEMINI_IMAGE_MODEL,
+  DEFAULT_HF_IMAGE_MODEL,
   DEFAULT_IMAGE_MODEL,
   DEFAULT_VISION_MODEL,
+  ImageProvider,
   PublicAppSettings,
 } from "./types";
 
@@ -71,9 +74,21 @@ const RETIRED_IMAGE_MODELS = new Set([
   "openai/gpt-image-1",
 ]);
 
+function maskKey(key: string): string {
+  if (!key) return "";
+  return key.length > 10 ? `${key.slice(0, 6)}...${key.slice(-4)}` : "••••••";
+}
+
+function normalizeProvider(val: unknown): ImageProvider {
+  if (val === "gemini" || val === "huggingface" || val === "openrouter") return val;
+  return "openrouter";
+}
+
 export async function readSettings(): Promise<AppSettings> {
   await ensureDir(DATA_DIR);
   const envKey = process.env.OPENROUTER_API_KEY?.trim() || "";
+  const envGemini = process.env.GEMINI_API_KEY?.trim() || "";
+  const envHf = process.env.HF_TOKEN?.trim() || process.env.HUGGINGFACE_API_KEY?.trim() || "";
   try {
     const raw = await fs.readFile(SETTINGS_PATH, "utf8");
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
@@ -81,15 +96,25 @@ export async function readSettings(): Promise<AppSettings> {
     const rawImage = parsed.imageModel?.trim() || DEFAULT_IMAGE_MODEL;
     return {
       openRouterApiKey: parsed.openRouterApiKey?.trim() || envKey,
+      geminiApiKey: parsed.geminiApiKey?.trim() || envGemini,
+      huggingFaceApiKey: parsed.huggingFaceApiKey?.trim() || envHf,
+      imageProvider: normalizeProvider(parsed.imageProvider),
       visionModel: RETIRED_VISION_MODELS.has(rawVision) ? DEFAULT_VISION_MODEL : rawVision,
       imageModel: RETIRED_IMAGE_MODELS.has(rawImage) ? DEFAULT_IMAGE_MODEL : rawImage,
+      geminiImageModel: parsed.geminiImageModel?.trim() || DEFAULT_GEMINI_IMAGE_MODEL,
+      hfImageModel: parsed.hfImageModel?.trim() || DEFAULT_HF_IMAGE_MODEL,
       defaultAspectRatio: parsed.defaultAspectRatio?.trim() || DEFAULT_ASPECT_RATIO,
     };
   } catch {
     return {
       openRouterApiKey: envKey,
+      geminiApiKey: envGemini,
+      huggingFaceApiKey: envHf,
+      imageProvider: "openrouter",
       visionModel: DEFAULT_VISION_MODEL,
       imageModel: DEFAULT_IMAGE_MODEL,
+      geminiImageModel: DEFAULT_GEMINI_IMAGE_MODEL,
+      hfImageModel: DEFAULT_HF_IMAGE_MODEL,
       defaultAspectRatio: DEFAULT_ASPECT_RATIO,
     };
   }
@@ -102,8 +127,20 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<Publi
       partial.openRouterApiKey !== undefined
         ? partial.openRouterApiKey.trim()
         : current.openRouterApiKey,
+    geminiApiKey:
+      partial.geminiApiKey !== undefined ? partial.geminiApiKey.trim() : current.geminiApiKey,
+    huggingFaceApiKey:
+      partial.huggingFaceApiKey !== undefined
+        ? partial.huggingFaceApiKey.trim()
+        : current.huggingFaceApiKey,
+    imageProvider:
+      partial.imageProvider !== undefined
+        ? normalizeProvider(partial.imageProvider)
+        : current.imageProvider,
     visionModel: partial.visionModel?.trim() || current.visionModel,
     imageModel: partial.imageModel?.trim() || current.imageModel,
+    geminiImageModel: partial.geminiImageModel?.trim() || current.geminiImageModel,
+    hfImageModel: partial.hfImageModel?.trim() || current.hfImageModel,
     defaultAspectRatio: partial.defaultAspectRatio?.trim() || current.defaultAspectRatio,
   };
   await atomicWriteJson(SETTINGS_PATH, next);
@@ -113,18 +150,19 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<Publi
 export function toPublicSettings(settings: AppSettings): PublicAppSettings {
   const envKey = process.env.OPENROUTER_API_KEY?.trim() || "";
   const activeKey = settings.openRouterApiKey || envKey;
-  const masked =
-    activeKey.length > 10
-      ? `${activeKey.slice(0, 6)}...${activeKey.slice(-4)}`
-      : activeKey
-      ? "••••••"
-      : "";
   return {
     hasApiKey: Boolean(activeKey),
-    maskedApiKey: masked,
+    maskedApiKey: maskKey(activeKey),
     envKeyActive: Boolean(envKey && !settings.openRouterApiKey),
+    hasGeminiKey: Boolean(settings.geminiApiKey),
+    maskedGeminiKey: maskKey(settings.geminiApiKey),
+    hasHfKey: Boolean(settings.huggingFaceApiKey),
+    maskedHfKey: maskKey(settings.huggingFaceApiKey),
+    imageProvider: settings.imageProvider,
     visionModel: settings.visionModel,
     imageModel: settings.imageModel,
+    geminiImageModel: settings.geminiImageModel,
+    hfImageModel: settings.hfImageModel,
     defaultAspectRatio: settings.defaultAspectRatio,
   };
 }

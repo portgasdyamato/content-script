@@ -353,7 +353,13 @@ export default function StudioClient({
                   project={project}
                   chapter={activeChapter}
                   memberName={memberName}
-                  imageModel={settings.imageModel}
+                  imageModel={
+                    settings.imageProvider === "gemini"
+                      ? `Google AI Studio · ${settings.geminiImageModel}`
+                      : settings.imageProvider === "huggingface"
+                      ? `Hugging Face · ${settings.hfImageModel}`
+                      : `OpenRouter · ${settings.imageModel}`
+                  }
                   onProjectUpdated={setProject}
                   onOpenSettings={() => setSettingsOpen(true)}
                 />

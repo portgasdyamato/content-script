@@ -627,6 +627,172 @@ ${fullPrompt}`,
   return { imageUrl: imageSource, promptUsed: fullPrompt };
 }
 
+export async function generateFrameWithGemini(params: {
+  apiKey: string;
+  model: string;
+  frame: FrameBeat;
+  styleBible: StyleBible | null;
+  referencePages: ReferencePage[];
+  aspectRatio: string;
+}): Promise<{ imageUrl: string; promptUsed: string }> {
+  if (!params.apiKey) {
+    throw new Error(
+      "Google AI Studio (Gemini) API key is not configured. Open Settings → Google AI Studio (Free) and paste your key from aistudio.google.com/apikey."
+    );
+  }
+
+  const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
+  const parts: Array<Record<string, unknown>> = [
+    {
+      text: `You are illustrating a single high-resolution animation keyframe for a picture book adaptation.
+Study the attached reference book page(s) carefully. Your generated image MUST replicate the EXACT illustration medium, brush texture, ink linework, color palette, paper grain, lighting, and character proportions 1-to-1.
+Generate ONLY the clean full-bleed illustration (no printed text, no borders, no watermarks).
+
+${fullPrompt}`,
+    },
+  ];
+
+  for (const page of params.referencePages.slice(0, 3)) {
+    const dataUrl = await readAssetAsDataUrl(page.url);
+    const match = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (match) {
+      parts.push({
+        inlineData: {
+          mimeType: match[1],
+          data: match[2],
+        },
+      });
+    }
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    params.model
+  )}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
+
+  async function callGemini(includeAspect: boolean) {
+    const generationConfig: Record<string, unknown> = {
+      responseModalities: ["IMAGE", "TEXT"],
+    };
+    if (includeAspect && params.aspectRatio) {
+      generationConfig.imageConfig = { aspectRatio: params.aspectRatio };
+    }
+    const res = await fetch(endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts }],
+        generationConfig,
+      }),
+      signal: AbortSignal.timeout(90_000),
+    });
+    const text = await res.text();
+    let json: any;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      throw new Error(`Gemini API returned non-JSON (${res.status}): ${text.slice(0, 250)}`);
+    }
+    return { ok: res.ok, status: res.status, json, text };
+  }
+
+  let result = await callGemini(true);
+  if (!result.ok && result.status === 400 && /imageConfig|aspectRatio/i.test(result.text)) {
+    result = await callGemini(false);
+  }
+  if (!result.ok) {
+    const msg = result.json?.error?.message || result.text.slice(0, 300);
+    throw new Error(`Google AI Studio error (${result.status}): ${msg}`);
+  }
+
+  const candParts: any[] = result.json?.candidates?.[0]?.content?.parts || [];
+  const imgPart = candParts.find((p) => p?.inlineData?.data);
+  if (!imgPart) {
+    const textPart = candParts.find((p) => p?.text)?.text || "";
+    throw new Error(
+      `Gemini model "${params.model}" did not return an image. ${
+        textPart ? `Model said: ${String(textPart).slice(0, 180)}` : ""
+      }`
+    );
+  }
+
+  const mime = imgPart.inlineData.mimeType || "image/png";
+  return {
+    imageUrl: `data:${mime};base64,${imgPart.inlineData.data}`,
+    promptUsed: fullPrompt,
+  };
+}
+
+export async function generateFrameWithHuggingFace(params: {
+  apiKey: string;
+  model: string;
+  frame: FrameBeat;
+  styleBible: StyleBible | null;
+  aspectRatio: string;
+}): Promise<{ imageUrl: string; promptUsed: string }> {
+  if (!params.apiKey) {
+    throw new Error(
+      "Hugging Face token is not configured. Open Settings → Hugging Face (Free) and paste your token from huggingface.co/settings/tokens."
+    );
+  }
+
+  const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
+  const endpoint = `https://router.huggingface.co/hf-inference/models/${params.model}`;
+
+  const [w, h] = aspectToDimensions(params.aspectRatio);
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${params.apiKey}`,
+      "Content-Type": "application/json",
+      Accept: "image/png",
+    },
+    body: JSON.stringify({
+      inputs: fullPrompt,
+      parameters: { width: w, height: h },
+    }),
+    signal: AbortSignal.timeout(90_000),
+  });
+
+  if (!response.ok) {
+    const errText = await response.text();
+    let msg = errText.slice(0, 300);
+    try {
+      const parsed = JSON.parse(errText);
+      msg = parsed.error || parsed.message || msg;
+    } catch {}
+    throw new Error(`Hugging Face error (${response.status}): ${msg}`);
+  }
+
+  const contentType = response.headers.get("content-type") || "image/png";
+  if (!contentType.startsWith("image/")) {
+    const errText = await response.text();
+    throw new Error(`Hugging Face returned non-image response: ${errText.slice(0, 250)}`);
+  }
+
+  const buf = Buffer.from(await response.arrayBuffer());
+  return {
+    imageUrl: `data:${contentType};base64,${buf.toString("base64")}`,
+    promptUsed: fullPrompt,
+  };
+}
+
+function aspectToDimensions(ratio: string): [number, number] {
+  switch (ratio) {
+    case "16:9":
+      return [1024, 576];
+    case "4:3":
+      return [1024, 768];
+    case "3:2":
+      return [1024, 680];
+    case "9:16":
+      return [576, 1024];
+    case "2:3":
+      return [680, 1024];
+    default:
+      return [1024, 1024];
+  }
+}
+
 function extractImageSourceFromMessage(message: any): string | null {
   if (!message) return null;
 
