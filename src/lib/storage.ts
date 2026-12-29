@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
+import { del, get, put } from "@vercel/blob";
 import {
   AppSettings,
   BookProject,
@@ -10,6 +11,11 @@ import {
   DEFAULT_VISION_MODEL,
   PublicAppSettings,
 } from "./types";
+
+const USE_BLOB = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+
+const BLOB_DB_KEY = "storyframe/db.json";
+const BLOB_SETTINGS_KEY = "storyframe/settings.json";
 
 const DATA_DIR =
   process.env.VERCEL === "1"
@@ -32,7 +38,36 @@ async function atomicWriteJson(filePath: string, data: unknown) {
   await fs.rename(tmpPath, filePath);
 }
 
+async function readBlobJson<T>(pathname: string): Promise<T | null> {
+  try {
+    const res = await get(pathname, { access: "public", useCache: false });
+    if (!res || res.statusCode !== 200 || !res.stream) return null;
+    const text = await new Response(res.stream).text();
+    return JSON.parse(text) as T;
+  } catch {
+    return null;
+  }
+}
+
+async function writeBlobJson(pathname: string, data: unknown): Promise<void> {
+  await put(pathname, JSON.stringify(data, null, 2), {
+    access: "public",
+    addRandomSuffix: false,
+    allowOverwrite: true,
+    contentType: "application/json",
+    cacheControlMaxAge: 0,
+  });
+}
+
 export async function readDb(): Promise<DatabaseSchema> {
+  if (USE_BLOB) {
+    const parsed = await readBlobJson<DatabaseSchema>(BLOB_DB_KEY);
+    if (!parsed || !Array.isArray(parsed.projects)) {
+      return { projects: [] };
+    }
+    return parsed;
+  }
+
   await ensureDir(DATA_DIR);
   try {
     const raw = await fs.readFile(DB_PATH, "utf8");
@@ -50,7 +85,11 @@ export async function mutateDb<T>(mutator: (db: DatabaseSchema) => T | Promise<T
   const run = async () => {
     const db = await readDb();
     const result = await mutator(db);
-    await atomicWriteJson(DB_PATH, db);
+    if (USE_BLOB) {
+      await writeBlobJson(BLOB_DB_KEY, db);
+    } else {
+      await atomicWriteJson(DB_PATH, db);
+    }
     return result;
   };
   const next = writeQueue.then(run, run);
@@ -74,24 +113,27 @@ function maskKey(key: string): string {
 }
 
 export async function readSettings(): Promise<AppSettings> {
-  await ensureDir(DATA_DIR);
   const envKey = process.env.OPENROUTER_API_KEY?.trim() || "";
-  try {
-    const raw = await fs.readFile(SETTINGS_PATH, "utf8");
-    const parsed = JSON.parse(raw) as Partial<AppSettings>;
-    const rawVision = parsed.visionModel?.trim() || DEFAULT_VISION_MODEL;
-    return {
-      openRouterApiKey: parsed.openRouterApiKey?.trim() || envKey,
-      visionModel: RETIRED_VISION_MODELS.has(rawVision) ? DEFAULT_VISION_MODEL : rawVision,
-      defaultAspectRatio: parsed.defaultAspectRatio?.trim() || DEFAULT_ASPECT_RATIO,
-    };
-  } catch {
-    return {
-      openRouterApiKey: envKey,
-      visionModel: DEFAULT_VISION_MODEL,
-      defaultAspectRatio: DEFAULT_ASPECT_RATIO,
-    };
+
+  let parsed: Partial<AppSettings> | null = null;
+  if (USE_BLOB) {
+    parsed = await readBlobJson<Partial<AppSettings>>(BLOB_SETTINGS_KEY);
+  } else {
+    await ensureDir(DATA_DIR);
+    try {
+      const raw = await fs.readFile(SETTINGS_PATH, "utf8");
+      parsed = JSON.parse(raw) as Partial<AppSettings>;
+    } catch {
+      parsed = null;
+    }
   }
+
+  const rawVision = parsed?.visionModel?.trim() || DEFAULT_VISION_MODEL;
+  return {
+    openRouterApiKey: parsed?.openRouterApiKey?.trim() || envKey,
+    visionModel: RETIRED_VISION_MODELS.has(rawVision) ? DEFAULT_VISION_MODEL : rawVision,
+    defaultAspectRatio: parsed?.defaultAspectRatio?.trim() || DEFAULT_ASPECT_RATIO,
+  };
 }
 
 export async function saveSettings(partial: Partial<AppSettings>): Promise<PublicAppSettings> {
@@ -104,7 +146,11 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<Publi
     visionModel: partial.visionModel?.trim() || current.visionModel,
     defaultAspectRatio: partial.defaultAspectRatio?.trim() || current.defaultAspectRatio,
   };
-  await atomicWriteJson(SETTINGS_PATH, next);
+  if (USE_BLOB) {
+    await writeBlobJson(BLOB_SETTINGS_KEY, next);
+  } else {
+    await atomicWriteJson(SETTINGS_PATH, next);
+  }
   return toPublicSettings(next);
 }
 
@@ -130,11 +176,26 @@ export async function saveUploadedPage(params: {
   const id = crypto.randomUUID();
   const ext = getSafeExtension(params.originalName, params.mimeType);
   const filename = `${id}.${ext}`;
+  const relativePath = `uploads/${params.projectId}/${params.chapterId}/${filename}`;
+
+  if (USE_BLOB) {
+    const blob = await put(`storyframe/${relativePath}`, params.buffer, {
+      access: "public",
+      addRandomSuffix: false,
+      contentType: params.mimeType || "image/png",
+    });
+    return {
+      id,
+      filename,
+      relativePath,
+      url: blob.url,
+    };
+  }
+
   const targetDir = path.join(UPLOADS_DIR, params.projectId, params.chapterId);
   await ensureDir(targetDir);
   const fullPath = path.join(targetDir, filename);
   await fs.writeFile(fullPath, params.buffer);
-  const relativePath = `uploads/${params.projectId}/${params.chapterId}/${filename}`;
   return {
     id,
     filename,
@@ -144,6 +205,16 @@ export async function saveUploadedPage(params: {
 }
 
 export async function readAssetAsDataUrl(assetUrl: string): Promise<string> {
+  if (assetUrl.startsWith("http://") || assetUrl.startsWith("https://")) {
+    const res = await fetch(assetUrl);
+    if (!res.ok) {
+      throw new Error(`Failed to fetch reference page (${res.status})`);
+    }
+    const contentType = res.headers.get("content-type") || "image/png";
+    const buf = Buffer.from(await res.arrayBuffer());
+    return `data:${contentType};base64,${buf.toString("base64")}`;
+  }
+
   const rel = assetUrl.replace(/^\/api\/files\//, "");
   const fullPath = resolveSafeDataPath(rel);
   const buf = await fs.readFile(fullPath);
@@ -161,6 +232,10 @@ export async function readAssetAsDataUrl(assetUrl: string): Promise<string> {
 
 export async function deleteAssetFile(assetUrl: string): Promise<void> {
   try {
+    if (USE_BLOB && (assetUrl.startsWith("http://") || assetUrl.startsWith("https://"))) {
+      await del(assetUrl);
+      return;
+    }
     const rel = assetUrl.replace(/^\/api\/files\//, "");
     const fullPath = resolveSafeDataPath(rel);
     await fs.unlink(fullPath);
