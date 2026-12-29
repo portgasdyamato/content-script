@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
 import {
@@ -10,7 +11,10 @@ import {
   PublicAppSettings,
 } from "./types";
 
-const DATA_DIR = path.join(process.cwd(), "data");
+const DATA_DIR =
+  process.env.VERCEL === "1"
+    ? path.join(os.tmpdir(), "storyframe-data")
+    : path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "db.json");
 const SETTINGS_PATH = path.join(DATA_DIR, "settings.json");
 const UPLOADS_DIR = path.join(DATA_DIR, "uploads");
