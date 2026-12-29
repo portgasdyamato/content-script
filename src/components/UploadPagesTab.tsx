@@ -134,7 +134,7 @@ export default function UploadPagesTab({
         className={`group cursor-pointer rounded-xl border border-dashed px-6 py-9 text-center transition ${
           dragging
             ? "border-sky-400 bg-sky-400/5"
-            : "border-[#2E2E36] bg-[#111114] hover:border-[#4A4A56] hover:bg-[#141418]"
+            : "border-white/[0.08] bg-[#121215] hover:border-white/[0.16] hover:bg-white/[0.04]"
         }`}
       >
         <input
@@ -147,7 +147,7 @@ export default function UploadPagesTab({
             if (e.target.files?.length) uploadFiles(e.target.files);
           }}
         />
-        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-[#26262C] bg-[#18181C] text-[#F4F4F5] mb-3 transition group-hover:border-[#52525B]">
+        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.035] text-[#F4F4F5] mb-3 transition group-hover:border-white/[0.18]">
           {uploading ? (
             <Loader2 className="h-4 w-4 animate-spin text-sky-400" />
           ) : (
@@ -186,7 +186,7 @@ export default function UploadPagesTab({
               return (
                 <div
                   key={page.id}
-                  className="group overflow-hidden rounded-xl border border-[#26262C] bg-[#111114] transition hover:border-[#3A3A44] flex flex-col"
+                  className="group overflow-hidden rounded-xl border border-white/[0.06] bg-[#121215] transition hover:border-white/[0.14] flex flex-col"
                 >
                   <div className="relative aspect-[4/3] bg-[#0B0B0E] overflow-hidden">
                     <img
@@ -211,14 +211,14 @@ export default function UploadPagesTab({
                             title: `Page ${String(page.pageNumber).padStart(2, "0")} — ${page.originalName}`,
                           })
                         }
-                        className="rounded-md bg-[#18181C]/95 border border-[#2E2E36] p-1.5 text-[#A1A1AA] hover:text-[#FAFAFA]"
+                        className="rounded-md bg-white/[0.035]/95 border border-white/[0.08] p-1.5 text-[#A1A1AA] hover:text-[#FAFAFA]"
                         title="Inspect page"
                       >
                         <Maximize2 className="h-3.5 w-3.5" />
                       </button>
                       <button
                         onClick={() => handleDeletePage(page.id)}
-                        className="rounded-md bg-[#18181C]/95 border border-[#2E2E36] p-1.5 text-[#A1A1AA] hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-400"
+                        className="rounded-md bg-white/[0.035]/95 border border-white/[0.08] p-1.5 text-[#A1A1AA] hover:border-rose-500/40 hover:bg-rose-500/15 hover:text-rose-400"
                         title="Remove page"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -226,7 +226,7 @@ export default function UploadPagesTab({
                     </div>
                   </div>
 
-                  <div className="p-3 space-y-2 border-t border-[#1E1E24]">
+                  <div className="p-3 space-y-2 border-t border-white/[0.05]">
                     <div className="flex items-center justify-between gap-2">
                       <span className="truncate text-xs font-medium text-[#E4E4E7]">
                         {page.originalName}
@@ -252,7 +252,7 @@ export default function UploadPagesTab({
                           }
                         }}
                         placeholder="Add spread note..."
-                        className="w-full rounded-md border border-transparent bg-[#18181C] px-2 py-1 text-xs text-[#D4D4D8] placeholder:text-[#52525B] transition focus:border-sky-400/60 focus:outline-none"
+                        className="w-full rounded-md border border-transparent bg-white/[0.035] px-2 py-1 text-xs text-[#D4D4D8] placeholder:text-[#52525B] transition focus:border-sky-400/40 focus:outline-none"
                       />
                       {savedCaptionId === page.id && (
                         <Check className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
@@ -274,13 +274,13 @@ export default function UploadPagesTab({
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[90vh] max-w-5xl overflow-hidden rounded-xl border border-[#26262C] bg-[#111114] shadow-2xl"
+            className="relative max-h-[90vh] max-w-5xl overflow-hidden rounded-xl border border-white/[0.06] bg-[#121215] shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#26262C] px-4 py-3 text-[#F4F4F5]">
+            <div className="flex items-center justify-between border-b border-white/[0.06] px-4 py-3 text-[#F4F4F5]">
               <span className="font-mono text-xs">{zoomedPage.title}</span>
               <button
                 onClick={() => setZoomedPage(null)}
-                className="rounded-md p-1 text-[#A1A1AA] hover:bg-[#1F1F24] hover:text-white"
+                className="rounded-md p-1 text-[#A1A1AA] hover:bg-white/[0.06] hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>

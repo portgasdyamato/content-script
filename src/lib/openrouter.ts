@@ -689,3 +689,63 @@ ${chapterSummary}`;
   }
   return content.trim();
 }
+
+export async function polishPromptSelection(params: {
+  apiKey: string;
+  model: string;
+  project: BookProject;
+  selectedText: string;
+  fullPrompt: string;
+  fieldType: "frame" | "scene" | "transition";
+  instruction: string;
+}): Promise<string> {
+  const styleHint = params.project.styleBible
+    ? `Art Medium: ${params.project.styleBible.artMedium}. Style Lock: ${params.project.styleBible.styleLockPrompt}`
+    : "2D hand-illustrated children's picture book style.";
+
+  const fieldLabel =
+    params.fieldType === "frame"
+      ? "Frame Generation Prompt (still 2D illustration)"
+      : params.fieldType === "scene"
+      ? "Scene Generation Prompt (image-to-video animated from the frame)"
+      : "Transition Prompt (bridging to the next subscene)";
+
+  const systemPrompt = `You are a precision prompt editor for children's picture-book adaptations ("${params.project.title}").
+The user highlighted a specific span of text inside a ${fieldLabel} and asked you to update or polish ONLY that highlighted span.
+Rules:
+- Return ONLY the exact replacement text for the highlighted span — no quotes, no markdown fences, no commentary, no preamble.
+- Preserve any {{placeholder}} tokens if they still fit, and match the grammatical flow of the surrounding prompt.
+- Stay 1-to-1 faithful to the book's style: ${styleHint}`;
+
+  const userPrompt = `--- FULL PROMPT CONTEXT ---
+${params.fullPrompt}
+
+--- HIGHLIGHTED SELECTION TO REPLACE ---
+${params.selectedText}
+
+--- USER INSTRUCTION ---
+${params.instruction || "Polish and improve clarity, visual precision, and cinematic flow."}
+
+Return ONLY the replacement text for the highlighted selection:`;
+
+  const preferredModel = params.model.endsWith(":free")
+    ? "nvidia/nemotron-3.5-lightning:free"
+    : params.model;
+
+  const data = await callOpenRouter({
+    apiKey: params.apiKey,
+    model: preferredModel,
+    messages: [
+      { role: "system", content: systemPrompt },
+      { role: "user", content: userPrompt },
+    ],
+    temperature: 0.45,
+    maxTokens: 600,
+  });
+
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content !== "string" || !content.trim()) {
+    throw new Error("AI returned an empty rewrite.");
+  }
+  return content.trim().replace(/^["'`]+|["'`]+$/g, "");
+}

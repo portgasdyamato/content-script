@@ -111,8 +111,8 @@ export default function DirectorChatPanel({
   }
 
   return (
-    <aside className="flex h-full w-full flex-col border-l border-[#26262C] bg-[#111114]">
-      <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-[#26262C] px-4">
+    <aside className="flex h-full w-full flex-col border-l border-white/[0.06] bg-[#121215]">
+      <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-white/[0.06] px-4">
         <div className="flex items-center gap-2 min-w-0">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
           <h3 className="text-xs font-semibold text-[#FAFAFA]">AI Director</h3>
@@ -122,7 +122,7 @@ export default function DirectorChatPanel({
         </div>
         <button
           onClick={onClose}
-          className="rounded-md p-1 text-[#71717A] hover:bg-[#1F1F24] hover:text-[#F4F4F5] transition"
+          className="rounded-md p-1 text-[#71717A] hover:bg-white/[0.06] hover:text-[#F4F4F5] transition"
           aria-label="Close director chat"
         >
           <X className="h-3.5 w-3.5" />
@@ -145,7 +145,7 @@ export default function DirectorChatPanel({
                 className={`max-w-[92%] whitespace-pre-wrap rounded-xl px-3.5 py-2.5 text-[12.5px] leading-[1.55] ${
                   isUser
                     ? "bg-[#FAFAFA] text-[#09090B]"
-                    : "border border-[#26262C] bg-[#18181C] text-[#E4E4E7]"
+                    : "border border-white/[0.06] bg-white/[0.035] text-[#E4E4E7]"
                 }`}
               >
                 {msg.content}
@@ -163,14 +163,14 @@ export default function DirectorChatPanel({
       </div>
 
       {/* Quick Prompts */}
-      <div className="border-t border-[#1E1E24] px-4 pt-2.5 pb-1.5 flex flex-wrap gap-1.5">
+      <div className="border-t border-white/[0.05] px-4 pt-2.5 pb-1.5 flex flex-wrap gap-1.5">
         {QUICK_DIRECTIONS.map((prompt) => (
           <button
             key={prompt}
             type="button"
             onClick={() => sendMessage(prompt)}
             disabled={sending}
-            className="rounded-md border border-[#26262C] bg-[#18181C] px-2 py-1 text-[10.5px] text-[#A1A1AA] transition hover:border-[#3F3F4A] hover:text-[#F4F4F5]"
+            className="rounded-md border border-white/[0.06] bg-white/[0.035] px-2 py-1 text-[10.5px] text-[#A1A1AA] transition hover:border-white/[0.14] hover:text-[#F4F4F5]"
           >
             {prompt}
           </button>
@@ -189,9 +189,9 @@ export default function DirectorChatPanel({
           e.preventDefault();
           sendMessage(input);
         }}
-        className="p-3 border-t border-[#26262C] bg-[#111114]"
+        className="p-3 border-t border-white/[0.06] bg-[#121215]"
       >
-        <div className="rounded-xl border border-[#26262C] bg-[#18181C] p-2 transition focus-within:border-sky-400/70">
+        <div className="rounded-xl border border-white/[0.06] bg-white/[0.035] p-2 transition focus-within:border-sky-400/40">
           <textarea
             rows={2}
             value={input}

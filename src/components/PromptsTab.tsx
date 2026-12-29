@@ -8,11 +8,15 @@ import {
   Save,
   Plus,
   Trash2,
-  Code2,
-  Eye,
   Lock,
   Download,
   RefreshCw,
+  ChevronDown,
+  ChevronRight,
+  Sparkles,
+  X,
+  ChevronsDownUp,
+  ChevronsUpDown,
 } from "lucide-react";
 import { ASPECT_RATIOS, BookProject, Chapter, FrameBeat } from "@/lib/types";
 import {
@@ -29,6 +33,23 @@ interface PromptsTabProps {
   onOpenSettings: () => void;
 }
 
+type PromptField = "frame" | "scene" | "transition";
+
+interface SelectionPolishState {
+  frameId: string;
+  field: PromptField;
+  start: number;
+  end: number;
+  selectedText: string;
+}
+
+const POLISH_CHIPS = [
+  "Polish & make vivid",
+  "Tighter & shorter",
+  "More cinematic motion",
+  "Lock 2D picture-book style",
+];
+
 export default function PromptsTab({
   project,
   chapter,
@@ -40,16 +61,23 @@ export default function PromptsTab({
   const [beatCount, setBeatCount] = useState<number>(0);
   const [aspectRatio, setAspectRatio] = useState<string>(defaultAspectRatio || "16:9");
   const [sceneFilter, setSceneFilter] = useState<number | "all">("all");
+  const [collapsedFrames, setCollapsedFrames] = useState<Record<string, boolean>>({});
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
-  const [editModeFrames, setEditModeFrames] = useState<Record<string, boolean>>({});
+
+  // Google-Docs-style inline selection polish state
+  const [selectionState, setSelectionState] = useState<SelectionPolishState | null>(null);
+  const [polishInstruction, setPolishInstruction] = useState("");
+  const [polishing, setPolishing] = useState(false);
+  const [polishError, setPolishError] = useState<string | null>(null);
 
   useEffect(() => {
     setFramesDraft(chapter.frames);
     setSceneFilter("all");
+    setSelectionState(null);
   }, [chapter.id, chapter.frames]);
 
   const availableScenes = useMemo(() => {
@@ -64,6 +92,19 @@ export default function PromptsTab({
     if (sceneFilter === "all") return framesDraft;
     return framesDraft.filter((f) => (f.sceneNumber || 1) === sceneFilter);
   }, [framesDraft, sceneFilter]);
+
+  const allCollapsed =
+    visibleFrames.length > 0 && visibleFrames.every((f) => Boolean(collapsedFrames[f.id]));
+
+  function toggleAllCollapsed() {
+    if (allCollapsed) {
+      setCollapsedFrames({});
+    } else {
+      const next: Record<string, boolean> = {};
+      for (const f of visibleFrames) next[f.id] = true;
+      setCollapsedFrames(next);
+    }
+  }
 
   async function handleGeneratePrompts() {
     setGenerating(true);
@@ -113,6 +154,90 @@ export default function PromptsTab({
     setFramesDraft((prev) => prev.map((f) => (f.id === frameId ? updater(f) : f)));
   }
 
+  function getFieldTemplateKey(field: PromptField): keyof FrameBeat {
+    if (field === "frame") return "framePromptTemplate";
+    if (field === "scene") return "scenePromptTemplate";
+    return "transitionPromptTemplate";
+  }
+
+  function handleTextareaSelect(
+    frameId: string,
+    field: PromptField,
+    el: HTMLTextAreaElement
+  ) {
+    const start = el.selectionStart ?? 0;
+    const end = el.selectionEnd ?? 0;
+    const selected = el.value.slice(start, end);
+    if (selected.trim().length >= 3) {
+      setSelectionState({
+        frameId,
+        field,
+        start,
+        end,
+        selectedText: selected,
+      });
+      setPolishError(null);
+    }
+  }
+
+  async function runPolish(customInstruction?: string) {
+    if (!selectionState) return;
+    const frame = framesDraft.find((f) => f.id === selectionState.frameId);
+    if (!frame) return;
+
+    const templateKey = getFieldTemplateKey(selectionState.field);
+    const currentText = String(frame[templateKey] || "");
+    const instruction = (customInstruction ?? polishInstruction).trim() || "Polish and refine";
+
+    setPolishing(true);
+    setPolishError(null);
+    try {
+      const res = await fetch(`/api/projects/${project.id}/polish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          selectedText: selectionState.selectedText,
+          fullPrompt: currentText,
+          fieldType: selectionState.field,
+          instruction,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Polish failed");
+
+      const updatedText =
+        currentText.slice(0, selectionState.start) +
+        data.replacement +
+        currentText.slice(selectionState.end);
+
+      const nextFrames = framesDraft.map((f) =>
+        f.id === frame.id ? { ...f, [templateKey]: updatedText } : f
+      );
+      setFramesDraft(nextFrames);
+      setSelectionState(null);
+      setPolishInstruction("");
+      await handleSaveFrames(nextFrames);
+    } catch (err: any) {
+      setPolishError(err?.message || "Failed to polish selection");
+    } finally {
+      setPolishing(false);
+    }
+  }
+
+  function openWholeBoxPolish(frame: FrameBeat, field: PromptField) {
+    const templateKey = getFieldTemplateKey(field);
+    const fullText = String(frame[templateKey] || "");
+    if (!fullText.trim()) return;
+    setSelectionState({
+      frameId: frame.id,
+      field,
+      start: 0,
+      end: fullText.length,
+      selectedText: fullText,
+    });
+    setPolishError(null);
+  }
+
   function addManualBeat() {
     const idx = framesDraft.length + 1;
     const scNum = sceneFilter === "all" ? 1 : sceneFilter;
@@ -143,9 +268,7 @@ export default function PromptsTab({
         transition_bridge: "drifting leaves",
       },
     };
-    const next = [...framesDraft, newBeat];
-    setFramesDraft(next);
-    setEditModeFrames((prev) => ({ ...prev, [newBeat.id]: true }));
+    setFramesDraft((prev) => [...prev, newBeat]);
   }
 
   function removeBeat(frameId: string) {
@@ -163,7 +286,7 @@ export default function PromptsTab({
   }
 
   return (
-    <div className="space-y-7">
+    <div className="space-y-6 pb-20">
       {/* Header Row */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1">
@@ -174,8 +297,8 @@ export default function PromptsTab({
             Frame &amp; Scene-from-Frame Prompts
           </h2>
           <p className="text-xs text-[#8E8E98]">
-            Copy-ready prompts for generating each still frame, animating the scene from that
-            frame, and transitioning to the next subscene.
+            Edit any prompt directly, or <span className="text-sky-400">highlight any text</span> to
+            polish it inline with AI.
           </p>
         </div>
 
@@ -200,7 +323,7 @@ export default function PromptsTab({
           {framesDraft.length > 0 && (
             <a
               href={`/api/projects/${project.id}/chapters/${chapter.id}/export?format=md`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#26262C] bg-[#18181C] px-3.5 py-2 text-xs font-medium text-[#E4E4E7] transition hover:border-[#3F3F4A] hover:bg-[#1F1F24]"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white/[0.05] px-3.5 py-2 text-xs font-medium text-[#E4E4E7] transition hover:bg-white/[0.09]"
             >
               <Download className="h-3.5 w-3.5 text-[#A1A1AA]" />
               Export Script
@@ -224,16 +347,16 @@ export default function PromptsTab({
       )}
 
       {/* Control & Scene Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#26262C] bg-[#111114] px-4 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#121215] px-4 py-2.5 border border-white/[0.06]">
         <div className="flex flex-wrap items-center gap-1.5">
           {availableScenes.length > 1 && (
-            <div className="flex items-center gap-1 pr-3 mr-2 border-r border-[#1E1E24]">
+            <div className="flex items-center gap-1 pr-3 mr-2 border-r border-white/[0.06]">
               <button
                 onClick={() => setSceneFilter("all")}
                 className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
                   sceneFilter === "all"
                     ? "bg-[#FAFAFA] text-[#09090B] font-semibold"
-                    : "text-[#A1A1AA] hover:bg-[#1F1F24] hover:text-[#FAFAFA]"
+                    : "text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
                 }`}
               >
                 All ({framesDraft.length})
@@ -245,7 +368,7 @@ export default function PromptsTab({
                   className={`rounded-md px-2.5 py-1 font-mono text-[11px] transition ${
                     sceneFilter === num
                       ? "bg-[#FAFAFA] text-[#09090B] font-semibold"
-                      : "text-[#A1A1AA] hover:bg-[#1F1F24] hover:text-[#FAFAFA]"
+                      : "text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#FAFAFA]"
                   }`}
                 >
                   Sc {num}
@@ -257,22 +380,22 @@ export default function PromptsTab({
           <select
             value={beatCount}
             onChange={(e) => setBeatCount(Number(e.target.value))}
-            className="rounded-md border border-[#26262C] bg-[#18181C] px-2.5 py-1 text-xs text-[#E4E4E7]"
+            className="rounded-md bg-white/[0.04] px-2.5 py-1 text-xs text-[#E4E4E7] hover:bg-white/[0.07]"
           >
-            <option value={0}>Auto (match subscenes)</option>
-            <option value={4}>4 Frames</option>
-            <option value={6}>6 Frames</option>
-            <option value={8}>8 Frames</option>
-            <option value={10}>10 Frames</option>
+            <option value={0} className="bg-[#18181C]">Auto (match subscenes)</option>
+            <option value={4} className="bg-[#18181C]">4 Frames</option>
+            <option value={6} className="bg-[#18181C]">6 Frames</option>
+            <option value={8} className="bg-[#18181C]">8 Frames</option>
+            <option value={10} className="bg-[#18181C]">10 Frames</option>
           </select>
 
           <select
             value={aspectRatio}
             onChange={(e) => setAspectRatio(e.target.value)}
-            className="rounded-md border border-[#26262C] bg-[#18181C] px-2.5 py-1 font-mono text-xs text-[#E4E4E7]"
+            className="rounded-md bg-white/[0.04] px-2.5 py-1 font-mono text-xs text-[#E4E4E7] hover:bg-white/[0.07]"
           >
             {ASPECT_RATIOS.map((r) => (
-              <option key={r} value={r}>
+              <option key={r} value={r} className="bg-[#18181C]">
                 {r}
               </option>
             ))}
@@ -280,9 +403,23 @@ export default function PromptsTab({
         </div>
 
         <div className="flex items-center gap-1.5">
+          {visibleFrames.length > 0 && (
+            <button
+              onClick={toggleAllCollapsed}
+              className="inline-flex items-center gap-1 rounded-md bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-[#A1A1AA] transition hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+              title={allCollapsed ? "Expand all frames" : "Collapse all frames"}
+            >
+              {allCollapsed ? (
+                <ChevronsUpDown className="h-3.5 w-3.5" />
+              ) : (
+                <ChevronsDownUp className="h-3.5 w-3.5" />
+              )}
+              <span>{allCollapsed ? "Expand All" : "Collapse All"}</span>
+            </button>
+          )}
           <button
             onClick={addManualBeat}
-            className="inline-flex items-center gap-1 rounded-md border border-[#26262C] bg-[#18181C] px-2.5 py-1 text-xs font-medium text-[#A1A1AA] hover:border-[#3F3F4A] hover:text-[#FAFAFA]"
+            className="inline-flex items-center gap-1 rounded-md bg-white/[0.04] px-2.5 py-1 text-xs font-medium text-[#A1A1AA] transition hover:bg-white/[0.08] hover:text-[#FAFAFA]"
           >
             <Plus className="h-3.5 w-3.5" />
             Frame
@@ -291,12 +428,12 @@ export default function PromptsTab({
             <button
               onClick={() => handleSaveFrames(framesDraft)}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#26262C] bg-[#18181C] px-2.5 py-1 text-xs font-medium text-[#E4E4E7] hover:border-[#3F3F4A]"
+              className="inline-flex items-center gap-1.5 rounded-md bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-[#FAFAFA] transition hover:bg-white/[0.12]"
             >
               {savedToast ? (
                 <Check className="h-3.5 w-3.5 text-emerald-400" />
               ) : (
-                <Save className="h-3 w-3 text-[#71717A]" />
+                <Save className="h-3 w-3 text-[#A1A1AA]" />
               )}
               {savedToast ? "Saved" : "Save"}
             </button>
@@ -306,7 +443,7 @@ export default function PromptsTab({
 
       {/* Production Shot Cards */}
       {framesDraft.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#2E2E36] bg-[#111114] px-6 py-14 text-center space-y-2">
+        <div className="rounded-xl border border-dashed border-white/[0.08] bg-[#121215] px-6 py-14 text-center space-y-2">
           <p className="font-serif text-lg font-medium text-[#FAFAFA]">
             No prompts generated for {chapter.title} yet
           </p>
@@ -317,9 +454,9 @@ export default function PromptsTab({
           </p>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {visibleFrames.map((frame) => {
-            const isEditingTemplate = Boolean(editModeFrames[frame.id]);
+            const isCollapsed = Boolean(collapsedFrames[frame.id]);
             const placeholderKeys = extractPlaceholderKeys(
               frame.framePromptTemplate,
               frame.scenePromptTemplate,
@@ -346,11 +483,29 @@ export default function PromptsTab({
             return (
               <article
                 key={frame.id}
-                className="rounded-xl border border-[#26262C] bg-[#111114] overflow-hidden"
+                className="rounded-xl border border-white/[0.06] bg-[#121215] overflow-hidden transition"
               >
-                {/* Shot Header */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E1E24] bg-[#151519] px-5 py-3">
+                {/* Shot Header (click chevron to collapse/expand) */}
+                <div className="flex flex-wrap items-center justify-between gap-3 bg-white/[0.02] px-4 py-3">
                   <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCollapsedFrames((prev) => ({
+                          ...prev,
+                          [frame.id]: !prev[frame.id],
+                        }))
+                      }
+                      className="rounded-md p-1 text-[#71717A] transition hover:bg-white/[0.06] hover:text-[#FAFAFA]"
+                      title={isCollapsed ? "Expand frame" : "Collapse frame"}
+                    >
+                      {isCollapsed ? (
+                        <ChevronRight className="h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" />
+                      )}
+                    </button>
+
                     <span className="rounded bg-[#FAFAFA] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#09090B] tabular-nums">
                       FR {String(frame.index).padStart(2, "0")}
                     </span>
@@ -365,40 +520,18 @@ export default function PromptsTab({
                       onChange={(e) =>
                         updateFrame(frame.id, (f) => ({ ...f, title: e.target.value }))
                       }
-                      className="bg-transparent font-serif text-[16px] font-medium text-[#FAFAFA] focus:bg-[#111114] focus:px-2 focus:rounded focus:outline-none"
+                      className="bg-transparent font-serif text-[15.5px] font-medium text-[#FAFAFA] focus:bg-white/[0.05] focus:px-2 focus:rounded focus:outline-none"
                     />
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <span className="hidden sm:inline font-mono text-[11px] text-[#71717A] tabular-nums">
                       {frame.durationSeconds}s · {frame.cameraMovement} · → {frame.transitionType}
                     </span>
 
                     <button
-                      onClick={() =>
-                        setEditModeFrames((prev) => ({
-                          ...prev,
-                          [frame.id]: !prev[frame.id],
-                        }))
-                      }
-                      className="inline-flex items-center gap-1 rounded-md border border-[#26262C] bg-[#18181C] px-2 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-[#3F3F4A] hover:text-[#FAFAFA]"
-                    >
-                      {isEditingTemplate ? (
-                        <>
-                          <Eye className="h-3 w-3 text-emerald-400" />
-                          Resolved
-                        </>
-                      ) : (
-                        <>
-                          <Code2 className="h-3 w-3 text-[#71717A]" />
-                          Template
-                        </>
-                      )}
-                    </button>
-
-                    <button
                       onClick={() => removeBeat(frame.id)}
-                      className="rounded-md p-1 text-[#52525B] hover:bg-rose-500/15 hover:text-rose-400"
+                      className="rounded-md p-1 text-[#52525B] hover:bg-rose-500/15 hover:text-rose-400 transition"
                       title="Delete frame"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -406,114 +539,126 @@ export default function PromptsTab({
                   </div>
                 </div>
 
-                <div className="p-5 space-y-5">
-                  {/* Storyline & Rhyme Strip */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-[#1E1E24]">
-                    <div className="space-y-1">
-                      <label className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
-                        Subscene Storyline
-                      </label>
-                      <input
-                        type="text"
-                        value={frame.storylineBeat || ""}
-                        onChange={(e) =>
-                          updateFrame(frame.id, (f) => ({ ...f, storylineBeat: e.target.value }))
-                        }
-                        placeholder="Storyline beat for this subscene..."
-                        className="w-full bg-transparent text-xs leading-relaxed text-[#E4E4E7] placeholder:text-[#52525B] focus:outline-none"
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <label className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
-                        Rhyme / Narration
-                      </label>
-                      <input
-                        type="text"
-                        value={frame.rhymeLine}
-                        onChange={(e) =>
-                          updateFrame(frame.id, (f) => ({ ...f, rhymeLine: e.target.value }))
-                        }
-                        placeholder="Rhyme line or voiceover..."
-                        className="w-full bg-transparent font-serif text-[13.5px] italic text-[#D4D4D8] placeholder:text-[#52525B] focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Live Placeholders Strip */}
-                  {allKeys.length > 0 && (
-                    <div className="space-y-2">
-                      <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
-                        Live Placeholders
-                      </span>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                        {allKeys.map((key) => (
-                          <div
-                            key={key}
-                            className="rounded-lg border border-[#26262C] bg-[#18181C] px-2.5 py-1.5 transition focus-within:border-sky-400/70"
-                          >
-                            <span className="block font-mono text-[10px] text-sky-400">
-                              {`{{${key}}}`}
-                            </span>
-                            <input
-                              type="text"
-                              value={frame.placeholders?.[key] || ""}
-                              onChange={(e) =>
-                                updateFrame(frame.id, (f) => ({
-                                  ...f,
-                                  placeholders: {
-                                    ...(f.placeholders || {}),
-                                    [key]: e.target.value,
-                                  },
-                                }))
-                              }
-                              className="mt-0.5 w-full bg-transparent text-xs text-[#F4F4F5] focus:outline-none"
-                              placeholder={`Set ${key}...`}
-                            />
-                          </div>
-                        ))}
+                {/* Collapsible Body */}
+                {!isCollapsed && (
+                  <div className="p-5 space-y-5 border-t border-white/[0.05]">
+                    {/* Storyline & Rhyme Strip */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-white/[0.05]">
+                      <div className="space-y-1">
+                        <label className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
+                          Subscene Storyline
+                        </label>
+                        <input
+                          type="text"
+                          value={frame.storylineBeat || ""}
+                          onChange={(e) =>
+                            updateFrame(frame.id, (f) => ({ ...f, storylineBeat: e.target.value }))
+                          }
+                          placeholder="Storyline beat for this subscene..."
+                          className="w-full rounded-md bg-white/[0.025] px-2.5 py-1.5 text-xs leading-relaxed text-[#E4E4E7] placeholder:text-[#52525B] focus:bg-white/[0.05] focus:outline-none"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
+                          Rhyme / Narration
+                        </label>
+                        <input
+                          type="text"
+                          value={frame.rhymeLine}
+                          onChange={(e) =>
+                            updateFrame(frame.id, (f) => ({ ...f, rhymeLine: e.target.value }))
+                          }
+                          placeholder="Rhyme line or voiceover..."
+                          className="w-full rounded-md bg-white/[0.025] px-2.5 py-1.5 font-serif text-[13.5px] italic text-[#D4D4D8] placeholder:text-[#52525B] focus:bg-white/[0.05] focus:outline-none"
+                        />
                       </div>
                     </div>
-                  )}
 
-                  {/* 3-Column Prompt Deck */}
-                  <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                    {/* 01 Frame Generation Prompt */}
-                    <div className="flex flex-col rounded-lg border border-[#26262C] bg-[#18181C]/80 p-4 space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#FAFAFA]">
-                          01 · Frame Prompt
+                    {/* Live Placeholders Strip */}
+                    {allKeys.length > 0 && (
+                      <div className="space-y-2">
+                        <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
+                          Live Placeholders (auto-applied on copy)
                         </span>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => copyText(`${frame.id}-frame`, resolvedFrame)}
-                            className="inline-flex items-center gap-1 rounded border border-[#2E2E36] bg-[#111114] px-2 py-0.5 text-[10.5px] font-medium text-[#A1A1AA] hover:border-[#4A4A56] hover:text-[#FAFAFA]"
-                          >
-                            {copiedKey === `${frame.id}-frame` ? (
-                              <Check className="h-3 w-3 text-emerald-400" />
-                            ) : (
-                              <Copy className="h-3 w-3" />
-                            )}
-                            Copy
-                          </button>
-                          {project.styleBible && (
-                            <button
-                              onClick={() => copyText(`${frame.id}-locked`, fullStyleLockedFrame)}
-                              className="inline-flex items-center gap-1 rounded border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10.5px] font-medium text-emerald-400 hover:bg-emerald-400/20"
-                              title="Copy prompt with full 1-to-1 Art Style Bible & Characters"
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                          {allKeys.map((key) => (
+                            <div
+                              key={key}
+                              className="rounded-lg bg-white/[0.035] px-3 py-2 transition focus-within:bg-white/[0.06]"
                             >
-                              {copiedKey === `${frame.id}-locked` ? (
-                                <Check className="h-3 w-3" />
-                              ) : (
-                                <Lock className="h-2.5 w-2.5" />
-                              )}
-                              + Style
-                            </button>
-                          )}
+                              <span className="block font-mono text-[10px] text-sky-400">
+                                {`{{${key}}}`}
+                              </span>
+                              <input
+                                type="text"
+                                value={frame.placeholders?.[key] || ""}
+                                onChange={(e) =>
+                                  updateFrame(frame.id, (f) => ({
+                                    ...f,
+                                    placeholders: {
+                                      ...(f.placeholders || {}),
+                                      [key]: e.target.value,
+                                    },
+                                  }))
+                                }
+                                className="mt-0.5 w-full bg-transparent text-xs text-[#F4F4F5] focus:outline-none"
+                                placeholder={`Set ${key}...`}
+                              />
+                            </div>
+                          ))}
                         </div>
                       </div>
-                      {isEditingTemplate ? (
+                    )}
+
+                    {/* 3-Column Directly-Editable Fixed-Height Prompt Deck */}
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                      {/* 01 Frame Generation Prompt */}
+                      <div className="flex flex-col rounded-xl bg-white/[0.025] p-3.5 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5">
+                          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#FAFAFA]">
+                            01 · Frame Prompt
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openWholeBoxPolish(frame, "frame")}
+                              className="inline-flex items-center gap-1 rounded bg-sky-400/12 px-2 py-0.5 text-[10.5px] font-medium text-sky-400 transition hover:bg-sky-400/20"
+                              title="Polish this prompt with AI (or highlight any snippet)"
+                            >
+                              <Sparkles className="h-2.5 w-2.5" />
+                              AI
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copyText(`${frame.id}-frame`, resolvedFrame)}
+                              className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-[#A1A1AA] transition hover:bg-white/[0.1] hover:text-[#FAFAFA]"
+                            >
+                              {copiedKey === `${frame.id}-frame` ? (
+                                <Check className="h-3 w-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                              Copy
+                            </button>
+                            {project.styleBible && (
+                              <button
+                                type="button"
+                                onClick={() => copyText(`${frame.id}-locked`, fullStyleLockedFrame)}
+                                className="inline-flex items-center gap-1 rounded bg-emerald-400/12 px-2 py-0.5 text-[10.5px] font-medium text-emerald-400 transition hover:bg-emerald-400/20"
+                                title="Copy resolved prompt + full 1-to-1 Art Style Bible & Characters"
+                              >
+                                {copiedKey === `${frame.id}-locked` ? (
+                                  <Check className="h-3 w-3" />
+                                ) : (
+                                  <Lock className="h-2.5 w-2.5" />
+                                )}
+                                + Style
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
                         <textarea
-                          rows={6}
                           value={frame.framePromptTemplate}
                           onChange={(e) =>
                             updateFrame(frame.id, (f) => ({
@@ -521,36 +666,46 @@ export default function PromptsTab({
                               framePromptTemplate: e.target.value,
                             }))
                           }
-                          className="w-full flex-1 rounded-md border border-[#26262C] bg-[#111114] p-2.5 font-mono text-[11px] leading-relaxed text-[#E4E4E7] focus:border-sky-400/70 focus:outline-none"
+                          onSelect={(e) =>
+                            handleTextareaSelect(frame.id, "frame", e.currentTarget)
+                          }
+                          placeholder="Directly edit the frame generation prompt... Highlight any phrase to polish with AI."
+                          className="h-44 w-full resize-none overflow-y-auto rounded-lg bg-[#0D0D10] p-3 text-[12.5px] leading-[1.6] text-[#E4E4E7] placeholder:text-[#52525B] focus:bg-[#0B0B0E] focus:outline-none"
                         />
-                      ) : (
-                        <p className="flex-1 text-[12.5px] leading-[1.6] text-[#D4D4D8] whitespace-pre-wrap">
-                          {resolvedFrame}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* 02 Scene Prompt (From This Frame) */}
-                    <div className="flex flex-col rounded-lg border border-[#26262C] bg-[#18181C]/80 p-4 space-y-2.5">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-sky-400">
-                          02 · Scene From Frame
-                        </span>
-                        <button
-                          onClick={() => copyText(`${frame.id}-scene`, resolvedScene)}
-                          className="inline-flex items-center gap-1 rounded border border-[#2E2E36] bg-[#111114] px-2 py-0.5 text-[10.5px] font-medium text-[#A1A1AA] hover:border-[#4A4A56] hover:text-[#FAFAFA]"
-                        >
-                          {copiedKey === `${frame.id}-scene` ? (
-                            <Check className="h-3 w-3 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                          Copy
-                        </button>
                       </div>
-                      {isEditingTemplate ? (
+
+                      {/* 02 Scene Prompt (From This Frame) */}
+                      <div className="flex flex-col rounded-xl bg-white/[0.025] p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-sky-400">
+                            02 · Scene From Frame
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openWholeBoxPolish(frame, "scene")}
+                              className="inline-flex items-center gap-1 rounded bg-sky-400/12 px-2 py-0.5 text-[10.5px] font-medium text-sky-400 transition hover:bg-sky-400/20"
+                              title="Polish this prompt with AI (or highlight any snippet)"
+                            >
+                              <Sparkles className="h-2.5 w-2.5" />
+                              AI
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copyText(`${frame.id}-scene`, resolvedScene)}
+                              className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-[#A1A1AA] transition hover:bg-white/[0.1] hover:text-[#FAFAFA]"
+                            >
+                              {copiedKey === `${frame.id}-scene` ? (
+                                <Check className="h-3 w-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                              Copy
+                            </button>
+                          </div>
+                        </div>
+
                         <textarea
-                          rows={6}
                           value={frame.scenePromptTemplate}
                           onChange={(e) =>
                             updateFrame(frame.id, (f) => ({
@@ -558,36 +713,46 @@ export default function PromptsTab({
                               scenePromptTemplate: e.target.value,
                             }))
                           }
-                          className="w-full flex-1 rounded-md border border-[#26262C] bg-[#111114] p-2.5 font-mono text-[11px] leading-relaxed text-[#E4E4E7] focus:border-sky-400/70 focus:outline-none"
+                          onSelect={(e) =>
+                            handleTextareaSelect(frame.id, "scene", e.currentTarget)
+                          }
+                          placeholder="Directly edit the image-to-video scene prompt... Highlight any phrase to polish with AI."
+                          className="h-44 w-full resize-none overflow-y-auto rounded-lg bg-[#0D0D10] p-3 text-[12.5px] leading-[1.6] text-[#E4E4E7] placeholder:text-[#52525B] focus:bg-[#0B0B0E] focus:outline-none"
                         />
-                      ) : (
-                        <p className="flex-1 text-[12.5px] leading-[1.6] text-[#D4D4D8] whitespace-pre-wrap">
-                          {resolvedScene}
-                        </p>
-                      )}
-                    </div>
-
-                    {/* 03 Transition Prompt */}
-                    <div className="flex flex-col rounded-lg border border-[#26262C] bg-[#18181C]/80 p-4 space-y-2.5">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#A1A1AA]">
-                          03 · Transition
-                        </span>
-                        <button
-                          onClick={() => copyText(`${frame.id}-trans`, resolvedTransition)}
-                          className="inline-flex items-center gap-1 rounded border border-[#2E2E36] bg-[#111114] px-2 py-0.5 text-[10.5px] font-medium text-[#A1A1AA] hover:border-[#4A4A56] hover:text-[#FAFAFA]"
-                        >
-                          {copiedKey === `${frame.id}-trans` ? (
-                            <Check className="h-3 w-3 text-emerald-400" />
-                          ) : (
-                            <Copy className="h-3 w-3" />
-                          )}
-                          Copy
-                        </button>
                       </div>
-                      {isEditingTemplate ? (
+
+                      {/* 03 Transition Prompt */}
+                      <div className="flex flex-col rounded-xl bg-white/[0.025] p-3.5 space-y-2.5">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#A1A1AA]">
+                            03 · Transition
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openWholeBoxPolish(frame, "transition")}
+                              className="inline-flex items-center gap-1 rounded bg-sky-400/12 px-2 py-0.5 text-[10.5px] font-medium text-sky-400 transition hover:bg-sky-400/20"
+                              title="Polish this prompt with AI (or highlight any snippet)"
+                            >
+                              <Sparkles className="h-2.5 w-2.5" />
+                              AI
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copyText(`${frame.id}-trans`, resolvedTransition)}
+                              className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-[#A1A1AA] transition hover:bg-white/[0.1] hover:text-[#FAFAFA]"
+                            >
+                              {copiedKey === `${frame.id}-trans` ? (
+                                <Check className="h-3 w-3 text-emerald-400" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                              Copy
+                            </button>
+                          </div>
+                        </div>
+
                         <textarea
-                          rows={6}
                           value={frame.transitionPromptTemplate}
                           onChange={(e) =>
                             updateFrame(frame.id, (f) => ({
@@ -595,19 +760,96 @@ export default function PromptsTab({
                               transitionPromptTemplate: e.target.value,
                             }))
                           }
-                          className="w-full flex-1 rounded-md border border-[#26262C] bg-[#111114] p-2.5 font-mono text-[11px] leading-relaxed text-[#E4E4E7] focus:border-sky-400/70 focus:outline-none"
+                          onSelect={(e) =>
+                            handleTextareaSelect(frame.id, "transition", e.currentTarget)
+                          }
+                          placeholder="Directly edit the transition prompt... Highlight any phrase to polish with AI."
+                          className="h-44 w-full resize-none overflow-y-auto rounded-lg bg-[#0D0D10] p-3 text-[12.5px] leading-[1.6] text-[#E4E4E7] placeholder:text-[#52525B] focus:bg-[#0B0B0E] focus:outline-none"
                         />
-                      ) : (
-                        <p className="flex-1 text-[12.5px] leading-[1.6] text-[#D4D4D8] whitespace-pre-wrap">
-                          {resolvedTransition}
-                        </p>
-                      )}
+                      </div>
                     </div>
                   </div>
-                </div>
+                )}
               </article>
             );
           })}
+        </div>
+      )}
+
+      {/* Floating Google-Docs-style "Polish Selection with AI" Pop-up Bar */}
+      {selectionState && (
+        <div className="fixed bottom-5 left-1/2 z-40 w-[94vw] max-w-2xl -translate-x-1/2 rounded-2xl border border-white/[0.12] bg-[#16161B]/95 p-4 shadow-[0_20px_60px_rgba(0,0,0,0.75)] backdrop-blur-xl space-y-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="h-4 w-4 shrink-0 text-sky-400" />
+              <span className="text-xs font-semibold text-[#FAFAFA]">
+                Polish Selection with AI
+              </span>
+              <span className="truncate rounded bg-white/[0.06] px-2 py-0.5 font-mono text-[10.5px] text-[#A1A1AA]">
+                &ldquo;{selectionState.selectedText.slice(0, 70)}
+                {selectionState.selectedText.length > 70 ? "..." : ""}&rdquo;
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectionState(null);
+                setPolishError(null);
+              }}
+              className="rounded-md p-1 text-[#71717A] hover:bg-white/[0.08] hover:text-[#FAFAFA]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              runPolish();
+            }}
+            className="flex items-center gap-2"
+          >
+            <input
+              type="text"
+              autoFocus
+              value={polishInstruction}
+              onChange={(e) => setPolishInstruction(e.target.value)}
+              placeholder="Tell AI how to update this selection (e.g. make lighting softer, add slower pan)..."
+              className="flex-1 rounded-lg bg-[#0D0D10] px-3.5 py-2 text-xs text-[#FAFAFA] placeholder:text-[#52525B] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={polishing}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#FAFAFA] px-4 py-2 text-xs font-semibold text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-50"
+            >
+              {polishing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Sparkles className="h-3.5 w-3.5" />
+              )}
+              {polishing ? "Updating..." : "Apply"}
+            </button>
+          </form>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {POLISH_CHIPS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                disabled={polishing}
+                onClick={() => runPolish(chip)}
+                className="rounded-md bg-white/[0.05] px-2.5 py-1 text-[11px] text-[#A1A1AA] transition hover:bg-white/[0.1] hover:text-[#FAFAFA] disabled:opacity-50"
+              >
+                {chip}
+              </button>
+            ))}
+          </div>
+
+          {polishError && (
+            <div className="rounded-lg bg-rose-500/15 px-3 py-1.5 text-[11px] text-rose-300">
+              {polishError}
+            </div>
+          )}
         </div>
       )}
     </div>

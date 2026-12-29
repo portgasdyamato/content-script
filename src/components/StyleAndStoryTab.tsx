@@ -228,7 +228,7 @@ export default function StyleAndStoryTab({
           <button
             onClick={handleDecodeStyle}
             disabled={decoding || chapter.referencePages.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#26262C] bg-[#18181C] px-3.5 py-2 text-xs font-medium text-[#E4E4E7] transition hover:border-[#3F3F4A] hover:bg-[#1F1F24] disabled:opacity-45"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.035] px-3.5 py-2 text-xs font-medium text-[#E4E4E7] transition hover:border-white/[0.14] hover:bg-white/[0.06] disabled:opacity-45"
           >
             {decoding ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
@@ -280,8 +280,8 @@ export default function StyleAndStoryTab({
       {/* Split Workspace */}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
         {/* LEFT (5 cols): 1-to-1 Art Style Bible */}
-        <section className="xl:col-span-5 rounded-xl border border-[#26262C] bg-[#111114] overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#1E1E24] px-5 py-3.5">
+        <section className="xl:col-span-5 rounded-xl border border-white/[0.06] bg-[#121215] overflow-hidden">
+          <div className="flex items-center justify-between border-b border-white/[0.05] px-5 py-3.5">
             <div>
               <h3 className="font-serif text-[16px] font-medium text-[#FAFAFA]">
                 Art Style Bible
@@ -292,7 +292,7 @@ export default function StyleAndStoryTab({
               <button
                 onClick={handleSaveStyle}
                 disabled={savingStyle}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#26262C] bg-[#18181C] px-2.5 py-1 text-xs font-medium text-[#E4E4E7] transition hover:border-[#3F3F4A]"
+                className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.06] bg-white/[0.035] px-2.5 py-1 text-xs font-medium text-[#E4E4E7] transition hover:border-white/[0.14]"
               >
                 {styleSavedToast ? (
                   <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -306,7 +306,7 @@ export default function StyleAndStoryTab({
 
           <div className="p-5">
             {!styleDraft ? (
-              <div className="rounded-lg border border-dashed border-[#2E2E36] bg-[#18181C]/60 px-5 py-10 text-center space-y-1.5">
+              <div className="rounded-lg border border-dashed border-white/[0.08] bg-white/[0.02] px-5 py-10 text-center space-y-1.5">
                 <p className="text-xs font-medium text-[#E4E4E7]">No Style Bible yet</p>
                 <p className="text-xs text-[#71717A]">
                   Click <strong className="text-[#D4D4D8]">Decode Style Bible</strong> above to
@@ -327,7 +327,7 @@ export default function StyleAndStoryTab({
                           key={idx}
                           type="button"
                           onClick={() => copyHex(swatch.hex)}
-                          className="flex items-center gap-2.5 rounded-lg border border-[#26262C] bg-[#18181C] p-2 text-left transition hover:border-[#3F3F4A] hover:bg-[#1F1F24]"
+                          className="flex items-center gap-2.5 rounded-lg bg-white/[0.03] p-2 text-left transition hover:bg-white/[0.06]"
                         >
                           <span
                             className="h-7 w-7 shrink-0 rounded-md border border-white/15"
@@ -359,7 +359,7 @@ export default function StyleAndStoryTab({
                     onChange={(e) =>
                       setStyleDraft({ ...styleDraft, styleLockPrompt: e.target.value })
                     }
-                    className="w-full rounded-md border border-emerald-400/20 bg-[#111114] p-2.5 text-xs leading-relaxed text-[#E4E4E7] focus:border-emerald-400/60 focus:outline-none"
+                    className="w-full rounded-md border border-emerald-400/20 bg-[#121215] p-2.5 text-xs leading-relaxed text-[#E4E4E7] focus:border-emerald-400/60 focus:outline-none"
                   />
                 </div>
 
@@ -382,7 +382,7 @@ export default function StyleAndStoryTab({
                           onChange={(e) =>
                             setStyleDraft({ ...styleDraft, [field.key]: e.target.value })
                           }
-                          className="w-full rounded-lg border border-[#26262C] bg-[#18181C] px-3 py-2 text-xs text-[#F4F4F5] focus:border-sky-400/70 focus:outline-none"
+                          className="w-full rounded-lg bg-white/[0.035] px-3 py-2 text-xs text-[#F4F4F5] transition hover:bg-white/[0.05] focus:bg-white/[0.06] focus:outline-none"
                         />
                       ) : (
                         <textarea
@@ -391,7 +391,7 @@ export default function StyleAndStoryTab({
                           onChange={(e) =>
                             setStyleDraft({ ...styleDraft, [field.key]: e.target.value })
                           }
-                          className="w-full rounded-lg border border-[#26262C] bg-[#18181C] px-3 py-2 text-xs leading-relaxed text-[#F4F4F5] focus:border-sky-400/70 focus:outline-none"
+                          className="w-full rounded-lg bg-white/[0.035] px-3 py-2 text-xs leading-relaxed text-[#F4F4F5] transition hover:bg-white/[0.05] focus:bg-white/[0.06] focus:outline-none"
                         />
                       )}
                     </div>
@@ -400,7 +400,7 @@ export default function StyleAndStoryTab({
 
                 {/* Character Sheets */}
                 {styleDraft.characters.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-[#1E1E24]">
+                  <div className="space-y-2 pt-2 border-t border-white/[0.05]">
                     <label className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#71717A]">
                       Character Sheets ({styleDraft.characters.length})
                     </label>
@@ -408,7 +408,7 @@ export default function StyleAndStoryTab({
                       {styleDraft.characters.map((ch, idx) => (
                         <div
                           key={ch.id || idx}
-                          className="rounded-lg border border-[#26262C] bg-[#18181C] p-3 space-y-1 text-xs"
+                          className="rounded-lg border border-white/[0.06] bg-white/[0.035] p-3 space-y-1 text-xs"
                         >
                           <div className="font-semibold text-[#FAFAFA]">{ch.name}</div>
                           <p className="leading-relaxed text-[#A1A1AA]">{ch.visualDescription}</p>
@@ -435,8 +435,8 @@ export default function StyleAndStoryTab({
         </section>
 
         {/* RIGHT (7 cols): Storyline Structured by Scenes & Subscenes */}
-        <section className="xl:col-span-7 rounded-xl border border-[#26262C] bg-[#111114] overflow-hidden">
-          <div className="flex items-center justify-between border-b border-[#1E1E24] px-5 py-3.5">
+        <section className="xl:col-span-7 rounded-xl border border-white/[0.06] bg-[#121215] overflow-hidden">
+          <div className="flex items-center justify-between border-b border-white/[0.05] px-5 py-3.5">
             <div>
               <h3 className="font-serif text-[16px] font-medium text-[#FAFAFA]">
                 Storyline · Scenes &amp; Subscenes
@@ -449,7 +449,7 @@ export default function StyleAndStoryTab({
             <div className="flex items-center gap-1.5">
               <button
                 onClick={addScene}
-                className="inline-flex items-center gap-1 rounded-md border border-[#26262C] bg-[#18181C] px-2.5 py-1 text-xs font-medium text-[#A1A1AA] transition hover:border-[#3F3F4A] hover:text-[#FAFAFA]"
+                className="inline-flex items-center gap-1 rounded-md border border-white/[0.06] bg-white/[0.035] px-2.5 py-1 text-xs font-medium text-[#A1A1AA] transition hover:border-white/[0.14] hover:text-[#FAFAFA]"
               >
                 <Plus className="h-3 w-3" />
                 Scene
@@ -458,7 +458,7 @@ export default function StyleAndStoryTab({
                 <button
                   onClick={handleSaveStory}
                   disabled={savingStory}
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#26262C] bg-[#18181C] px-2.5 py-1 text-xs font-medium text-[#E4E4E7] transition hover:border-[#3F3F4A]"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.06] bg-white/[0.035] px-2.5 py-1 text-xs font-medium text-[#E4E4E7] transition hover:border-white/[0.14]"
                 >
                   {storySavedToast ? (
                     <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -473,7 +473,7 @@ export default function StyleAndStoryTab({
 
           <div className="p-5">
             {!storyDraft ? (
-              <div className="rounded-lg border border-dashed border-[#2E2E36] bg-[#18181C]/60 px-5 py-12 text-center space-y-1.5">
+              <div className="rounded-lg border border-dashed border-white/[0.08] bg-white/[0.02] px-5 py-12 text-center space-y-1.5">
                 <p className="text-xs font-medium text-[#E4E4E7]">Storyline not structured yet</p>
                 <p className="text-xs text-[#71717A]">
                   Click <strong className="text-[#D4D4D8]">Write Scenes &amp; Subscenes</strong>{" "}
@@ -490,7 +490,7 @@ export default function StyleAndStoryTab({
                     rows={2}
                     value={storyDraft.storySummary}
                     onChange={(e) => setStoryDraft({ ...storyDraft, storySummary: e.target.value })}
-                    className="w-full rounded-lg border border-[#26262C] bg-[#18181C] px-3 py-2 text-xs leading-relaxed text-[#F4F4F5] focus:border-sky-400/70 focus:outline-none"
+                    className="w-full rounded-lg border border-white/[0.06] bg-white/[0.035] px-3 py-2 text-xs leading-relaxed text-[#F4F4F5] focus:border-sky-400/40 focus:outline-none"
                   />
                 </div>
 
@@ -507,7 +507,7 @@ export default function StyleAndStoryTab({
                   {scenesList.map((scene, sIdx) => (
                     <div
                       key={scene.id}
-                      className="rounded-xl border border-[#26262C] bg-[#16161A] p-4 space-y-3.5"
+                      className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-4 space-y-3.5"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5 flex-1 min-w-0">
@@ -522,14 +522,14 @@ export default function StyleAndStoryTab({
                               next[sIdx] = { ...scene, title: e.target.value };
                               setStoryDraft({ ...storyDraft, scenes: next });
                             }}
-                            className="flex-1 min-w-0 bg-transparent font-serif text-[15px] font-medium text-[#FAFAFA] focus:bg-[#111114] focus:px-2 focus:rounded focus:outline-none"
+                            className="flex-1 min-w-0 bg-transparent font-serif text-[15px] font-medium text-[#FAFAFA] focus:bg-[#121215] focus:px-2 focus:rounded focus:outline-none"
                           />
                         </div>
 
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => addSubscene(sIdx)}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#26262C] bg-[#111114] px-2 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-[#3F3F4A] hover:text-[#FAFAFA]"
+                            className="inline-flex items-center gap-1 rounded-md border border-white/[0.06] bg-[#121215] px-2 py-1 text-[11px] font-medium text-[#A1A1AA] hover:border-white/[0.14] hover:text-[#FAFAFA]"
                           >
                             <Plus className="h-3 w-3" />
                             Subscene
@@ -559,7 +559,7 @@ export default function StyleAndStoryTab({
                             setStoryDraft({ ...storyDraft, scenes: next });
                           }}
                           placeholder="Setting (e.g. Sunlit jungle clearing)"
-                          className="rounded-md border border-[#26262C] bg-[#111114] px-2.5 py-1.5 text-xs text-[#D4D4D8] placeholder:text-[#52525B] focus:border-sky-400/70 focus:outline-none"
+                          className="rounded-md border border-white/[0.06] bg-[#121215] px-2.5 py-1.5 text-xs text-[#D4D4D8] placeholder:text-[#52525B] focus:border-sky-400/40 focus:outline-none"
                         />
                         <input
                           type="text"
@@ -570,16 +570,16 @@ export default function StyleAndStoryTab({
                             setStoryDraft({ ...storyDraft, scenes: next });
                           }}
                           placeholder="Mood (e.g. Warm, playful)"
-                          className="rounded-md border border-[#26262C] bg-[#111114] px-2.5 py-1.5 text-xs text-[#D4D4D8] placeholder:text-[#52525B] focus:border-sky-400/70 focus:outline-none"
+                          className="rounded-md border border-white/[0.06] bg-[#121215] px-2.5 py-1.5 text-xs text-[#D4D4D8] placeholder:text-[#52525B] focus:border-sky-400/40 focus:outline-none"
                         />
                       </div>
 
                       {/* Subscenes Rail */}
-                      <div className="space-y-2.5 pl-3 border-l border-[#2E2E36]">
+                      <div className="space-y-2.5 pl-3 border-l border-white/[0.08]">
                         {(scene.subscenes || []).map((sub, subIdx) => (
                           <div
                             key={sub.id}
-                            className="rounded-lg border border-[#26262C] bg-[#111114] p-3.5 space-y-2.5"
+                            className="rounded-lg bg-[#121215] p-3.5 space-y-2.5"
                           >
                             <div className="flex items-center justify-between gap-2">
                               <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -610,7 +610,7 @@ export default function StyleAndStoryTab({
                                   next[sIdx] = { ...scene, subscenes: subs };
                                   setStoryDraft({ ...storyDraft, scenes: next });
                                 }}
-                                className="w-16 rounded border border-[#26262C] bg-[#18181C] px-1.5 py-0.5 font-mono text-[10px] text-[#71717A] text-center"
+                                className="w-16 rounded border border-white/[0.06] bg-white/[0.035] px-1.5 py-0.5 font-mono text-[10px] text-[#71717A] text-center"
                                 placeholder="Pg"
                               />
                               <button
@@ -638,7 +638,7 @@ export default function StyleAndStoryTab({
                                 setStoryDraft({ ...storyDraft, scenes: next });
                               }}
                               placeholder="Storyline beat..."
-                              className="w-full rounded-md border border-[#26262C] bg-[#18181C] p-2 text-xs leading-relaxed text-[#E4E4E7] placeholder:text-[#52525B] focus:border-sky-400/70 focus:outline-none"
+                              className="w-full rounded-md bg-white/[0.035] p-2 text-xs leading-relaxed text-[#E4E4E7] placeholder:text-[#52525B] focus:bg-white/[0.06] focus:outline-none"
                             />
 
                             <textarea
@@ -652,7 +652,7 @@ export default function StyleAndStoryTab({
                                 setStoryDraft({ ...storyDraft, scenes: next });
                               }}
                               placeholder="Rhyme / narration lines..."
-                              className="w-full rounded-md border border-[#26262C] bg-[#151519] p-2 font-serif text-[13px] italic leading-relaxed text-[#D4D4D8] placeholder:text-[#52525B] focus:border-sky-400/70 focus:outline-none"
+                              className="w-full rounded-md bg-white/[0.02] p-2 font-serif text-[13px] italic leading-relaxed text-[#D4D4D8] placeholder:text-[#52525B] focus:bg-white/[0.05] focus:outline-none"
                             />
 
                             <input
@@ -666,7 +666,7 @@ export default function StyleAndStoryTab({
                                 setStoryDraft({ ...storyDraft, scenes: next });
                               }}
                               placeholder="Visual cue / key action in illustration..."
-                              className="w-full rounded-md border border-transparent bg-[#18181C] px-2.5 py-1.5 text-[11px] text-[#A1A1AA] placeholder:text-[#52525B] focus:border-sky-400/60 focus:text-[#E4E4E7] focus:outline-none"
+                              className="w-full rounded-md border border-transparent bg-white/[0.035] px-2.5 py-1.5 text-[11px] text-[#A1A1AA] placeholder:text-[#52525B] focus:border-sky-400/40 focus:text-[#E4E4E7] focus:outline-none"
                             />
                           </div>
                         ))}

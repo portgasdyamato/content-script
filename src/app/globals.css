@@ -9,19 +9,14 @@
 :root {
   color-scheme: dark;
   --canvas: #09090b;
-  --surface: #111114;
-  --surface-muted: #18181c;
-  --border: #26262c;
-  --border-strong: #3a3a44;
-  --ink: #f4f4f5;
-  --ink-secondary: #a1a1aa;
-  --ink-muted: #71717a;
-  --accent: #38bdf8;
-  --emerald: #34d399;
+  --surface: #121215;
+  --surface-elevated: #18181c;
+  --hairline: rgba(255, 255, 255, 0.06);
+  --hairline-strong: rgba(255, 255, 255, 0.12);
 }
 
 * {
-  border-color: var(--border);
+  border-color: var(--hairline);
 }
 
 html {
@@ -33,21 +28,21 @@ html {
 
 body {
   background-color: var(--canvas);
-  color: var(--ink);
+  color: #f4f4f5;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Crisp dark focus rings */
+/* Soft focus rings — no harsh outlines */
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid rgba(56, 189, 248, 0.45);
-  outline-offset: 1px;
+  outline: none;
+  box-shadow: 0 0 0 1.5px rgba(56, 189, 248, 0.45);
 }
 
-/* Subtle dark scrollbars */
+/* Minimal dark scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -56,9 +51,9 @@ a:focus-visible {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #2c2c34;
+  background: rgba(255, 255, 255, 0.1);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #3f3f4a;
+  background: rgba(255, 255, 255, 0.18);
 }

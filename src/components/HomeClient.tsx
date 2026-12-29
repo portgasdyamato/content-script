@@ -82,7 +82,7 @@ export default function HomeClient({
   return (
     <div className="min-h-screen flex flex-col bg-[#09090B] text-[#F4F4F5]">
       {/* Minimal Dark Studio Header */}
-      <header className="sticky top-0 z-30 border-b border-[#26262C] bg-[#09090B]/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#09090B]/85 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-7 w-7 items-center justify-center rounded-md bg-[#F4F4F5] text-[#09090B]">
@@ -100,14 +100,14 @@ export default function HomeClient({
 
           <div className="flex items-center gap-2.5">
             {memberName.trim() && (
-              <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#26262C] bg-[#111114] px-3 py-1 text-xs font-medium text-[#A1A1AA]">
+              <div className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/[0.06] bg-[#121215] px-3 py-1 text-xs font-medium text-[#A1A1AA]">
                 <User className="h-3 w-3 text-[#71717A]" />
                 {memberName}
               </div>
             )}
             <button
               onClick={() => setSettingsOpen(true)}
-              className="inline-flex items-center gap-2 rounded-full border border-[#26262C] bg-[#111114] px-3 py-1.5 text-xs font-medium text-[#E4E4E7] transition hover:border-[#3A3A44] hover:bg-[#18181C]"
+              className="inline-flex items-center gap-2 rounded-full border border-white/[0.06] bg-[#121215] px-3 py-1.5 text-xs font-medium text-[#E4E4E7] transition hover:border-white/[0.14] hover:bg-white/[0.035]"
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
@@ -142,7 +142,7 @@ export default function HomeClient({
             </div>
 
             {/* Typographic 3-Step Index */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 border-t border-[#26262C] pt-7">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 border-t border-white/[0.06] pt-7">
               {[
                 {
                   num: "01",
@@ -173,7 +173,7 @@ export default function HomeClient({
           <div className="lg:col-span-5">
             <form
               onSubmit={handleCreateBook}
-              className="rounded-2xl border border-[#26262C] bg-[#111114] p-6 sm:p-7 space-y-5"
+              className="rounded-2xl border border-white/[0.06] bg-[#121215] p-6 sm:p-7 space-y-5"
             >
               <div className="space-y-1">
                 <h2 className="font-serif text-xl font-medium tracking-tight text-[#FAFAFA]">
@@ -194,7 +194,7 @@ export default function HomeClient({
                     value={memberName}
                     onChange={(e) => updateMemberName(e.target.value)}
                     placeholder="e.g. Maya"
-                    className="w-full rounded-lg border border-[#26262C] bg-[#18181C] px-3.5 py-2.5 text-sm text-[#F4F4F5] placeholder:text-[#52525B] transition focus:border-sky-400/70 focus:bg-[#141418] focus:outline-none"
+                    className="w-full rounded-lg border border-white/[0.06] bg-white/[0.035] px-3.5 py-2.5 text-sm text-[#F4F4F5] placeholder:text-[#52525B] transition focus:border-sky-400/40 focus:bg-[#141418] focus:outline-none"
                   />
                 </div>
 
@@ -207,7 +207,7 @@ export default function HomeClient({
                     value={bookTitle}
                     onChange={(e) => setBookTitle(e.target.value)}
                     placeholder="e.g. The Moonlit Fox"
-                    className="w-full rounded-lg border border-[#26262C] bg-[#18181C] px-3.5 py-2.5 text-sm text-[#F4F4F5] placeholder:text-[#52525B] transition focus:border-sky-400/70 focus:bg-[#141418] focus:outline-none"
+                    className="w-full rounded-lg border border-white/[0.06] bg-white/[0.035] px-3.5 py-2.5 text-sm text-[#F4F4F5] placeholder:text-[#52525B] transition focus:border-sky-400/40 focus:bg-[#141418] focus:outline-none"
                   />
                 </div>
 
@@ -221,7 +221,7 @@ export default function HomeClient({
                       value={author}
                       onChange={(e) => setAuthor(e.target.value)}
                       placeholder="Optional"
-                      className="w-full rounded-lg border border-[#26262C] bg-[#18181C] px-3 py-2 text-sm text-[#F4F4F5] placeholder:text-[#52525B] transition focus:border-sky-400/70 focus:bg-[#141418] focus:outline-none"
+                      className="w-full rounded-lg border border-white/[0.06] bg-white/[0.035] px-3 py-2 text-sm text-[#F4F4F5] placeholder:text-[#52525B] transition focus:border-sky-400/40 focus:bg-[#141418] focus:outline-none"
                     />
                   </div>
                   <div>
@@ -233,7 +233,7 @@ export default function HomeClient({
                       value={firstChapterTitle}
                       onChange={(e) => setFirstChapterTitle(e.target.value)}
                       placeholder="Chapter 1"
-                      className="w-full rounded-lg border border-[#26262C] bg-[#18181C] px-3 py-2 text-sm text-[#F4F4F5] placeholder:text-[#52525B] transition focus:border-sky-400/70 focus:bg-[#141418] focus:outline-none"
+                      className="w-full rounded-lg border border-white/[0.06] bg-white/[0.035] px-3 py-2 text-sm text-[#F4F4F5] placeholder:text-[#52525B] transition focus:border-sky-400/40 focus:bg-[#141418] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -258,7 +258,7 @@ export default function HomeClient({
         </section>
 
         {/* Shared Projects Library */}
-        <section className="space-y-6 border-t border-[#26262C] pt-12">
+        <section className="space-y-6 border-t border-white/[0.06] pt-12">
           <div>
             <h2 className="font-serif text-2xl font-medium tracking-tight text-[#FAFAFA]">
               Library
@@ -290,10 +290,10 @@ export default function HomeClient({
                   <div
                     key={project.id}
                     onClick={() => router.push(`/projects/${project.id}`)}
-                    className="group cursor-pointer rounded-xl border border-[#26262C] bg-[#111114] p-4 transition hover:border-[#3F3F4A] hover:bg-[#151519] flex flex-col justify-between gap-4"
+                    className="group cursor-pointer rounded-xl border border-white/[0.06] bg-[#121215] p-4 transition hover:border-white/[0.14] hover:bg-white/[0.02] flex flex-col justify-between gap-4"
                   >
                     <div className="space-y-3.5">
-                      <div className="grid h-28 grid-cols-3 gap-1.5 overflow-hidden rounded-lg bg-[#18181C] p-1.5">
+                      <div className="grid h-28 grid-cols-3 gap-1.5 overflow-hidden rounded-lg bg-white/[0.035] p-1.5">
                         {previewImgs.length > 0 ? (
                           previewImgs.map((pg) => (
                             <img
@@ -324,7 +324,7 @@ export default function HomeClient({
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between border-t border-[#1E1E24] pt-3">
+                    <div className="flex items-center justify-between border-t border-white/[0.05] pt-3">
                       <div className="flex items-center gap-3 font-mono text-[11px] text-[#8E8E98] tabular-nums">
                         <span>{totalPages} pg</span>
                         <span>·</span>

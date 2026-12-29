@@ -81,9 +81,9 @@ export default function SettingsModal({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg rounded-2xl border border-[#26262C] bg-[#111114] shadow-2xl overflow-hidden"
+        className="w-full max-w-lg rounded-2xl border border-white/[0.06] bg-[#121215] shadow-2xl overflow-hidden"
       >
-        <div className="flex items-center justify-between border-b border-[#1E1E24] px-6 py-4">
+        <div className="flex items-center justify-between border-b border-white/[0.05] px-6 py-4">
           <div>
             <h2 className="font-serif text-lg font-medium tracking-tight text-[#FAFAFA]">
               Studio Settings
@@ -94,7 +94,7 @@ export default function SettingsModal({
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#71717A] hover:bg-[#1F1F24] hover:text-[#F4F4F5] transition"
+            className="rounded-lg p-1.5 text-[#71717A] hover:bg-white/[0.06] hover:text-[#F4F4F5] transition"
             aria-label="Close settings"
           >
             <X className="h-4 w-4" />
@@ -130,7 +130,7 @@ export default function SettingsModal({
                   ? "Leave blank to keep existing key, or paste new sk-or-v1-..."
                   : "sk-or-v1-..."
               }
-              className="w-full rounded-lg border border-[#26262C] bg-[#18181C] px-3.5 py-2.5 text-xs font-mono text-[#F4F4F5] placeholder:text-[#52525B] focus:border-sky-400/70 focus:outline-none"
+              className="w-full rounded-lg border border-white/[0.06] bg-white/[0.035] px-3.5 py-2.5 text-xs font-mono text-[#F4F4F5] placeholder:text-[#52525B] focus:border-sky-400/40 focus:outline-none"
             />
             <p className="text-[11px] text-[#71717A]">
               Get a free key at{" "}
@@ -155,7 +155,7 @@ export default function SettingsModal({
               type="text"
               value={visionModel}
               onChange={(e) => setVisionModel(e.target.value)}
-              className="w-full rounded-lg border border-[#26262C] bg-[#18181C] px-3.5 py-2 text-xs font-mono text-[#F4F4F5] focus:border-sky-400/70 focus:outline-none"
+              className="w-full rounded-lg border border-white/[0.06] bg-white/[0.035] px-3.5 py-2 text-xs font-mono text-[#F4F4F5] focus:border-sky-400/40 focus:outline-none"
               placeholder="google/gemma-4-26b-a4b-it:free"
             />
             <div className="flex flex-wrap gap-1.5">
@@ -167,7 +167,7 @@ export default function SettingsModal({
                   className={`rounded-md border px-2 py-1 font-mono text-[11px] transition ${
                     visionModel === m.id
                       ? "border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B] font-semibold"
-                      : "border-[#26262C] bg-[#18181C] text-[#A1A1AA] hover:border-[#3F3F4A] hover:text-[#F4F4F5]"
+                      : "border-white/[0.06] bg-white/[0.035] text-[#A1A1AA] hover:border-white/[0.14] hover:text-[#F4F4F5]"
                   }`}
                 >
                   {m.id}
@@ -190,7 +190,7 @@ export default function SettingsModal({
                   className={`rounded-md border px-3 py-1.5 font-mono text-xs transition ${
                     aspectRatio === ratio
                       ? "border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B] font-semibold"
-                      : "border-[#26262C] bg-[#18181C] text-[#A1A1AA] hover:border-[#3F3F4A] hover:text-[#F4F4F5]"
+                      : "border-white/[0.06] bg-white/[0.035] text-[#A1A1AA] hover:border-white/[0.14] hover:text-[#F4F4F5]"
                   }`}
                 >
                   {ratio}
@@ -205,11 +205,11 @@ export default function SettingsModal({
             </div>
           )}
 
-          <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#1E1E24]">
+          <div className="flex items-center justify-end gap-2 pt-3 border-t border-white/[0.05]">
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg px-3.5 py-2 text-xs font-medium text-[#A1A1AA] hover:bg-[#1F1F24] hover:text-[#F4F4F5]"
+              className="rounded-lg px-3.5 py-2 text-xs font-medium text-[#A1A1AA] hover:bg-white/[0.06] hover:text-[#F4F4F5]"
             >
               Cancel
             </button>
