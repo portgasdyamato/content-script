@@ -111,18 +111,18 @@ export default function DirectorChatPanel({
   }
 
   return (
-    <aside className="flex h-full w-full flex-col border-l border-[#E5E0D8] bg-white">
-      <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-[#E5E0D8] px-4">
+    <aside className="flex h-full w-full flex-col border-l border-[#26262C] bg-[#111114]">
+      <div className="flex h-[46px] shrink-0 items-center justify-between border-b border-[#26262C] px-4">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#245E45]" />
-          <h3 className="text-xs font-semibold text-[#161412]">AI Director</h3>
-          <span className="truncate font-mono text-[10px] text-[#8A8278]">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+          <h3 className="text-xs font-semibold text-[#FAFAFA]">AI Director</h3>
+          <span className="truncate font-mono text-[10px] text-[#71717A]">
             · {chapter.title}
           </span>
         </div>
         <button
           onClick={onClose}
-          className="rounded-md p-1 text-[#8A8278] hover:bg-[#F2EFE9] hover:text-[#161412] transition"
+          className="rounded-md p-1 text-[#71717A] hover:bg-[#1F1F24] hover:text-[#F4F4F5] transition"
           aria-label="Close director chat"
         >
           <X className="h-3.5 w-3.5" />
@@ -138,14 +138,14 @@ export default function DirectorChatPanel({
               key={msg.id}
               className={`flex flex-col ${isUser ? "items-end" : "items-start"}`}
             >
-              <span className="mb-1 text-[10px] font-medium text-[#8A8278]">
+              <span className="mb-1 text-[10px] font-medium text-[#71717A]">
                 {isUser ? msg.authorName : "Director"}
               </span>
               <div
                 className={`max-w-[92%] whitespace-pre-wrap rounded-xl px-3.5 py-2.5 text-[12.5px] leading-[1.55] ${
                   isUser
-                    ? "bg-[#161412] text-[#F8F6F1]"
-                    : "border border-[#ECE7DF] bg-[#FAF9F6] text-[#161412]"
+                    ? "bg-[#FAFAFA] text-[#09090B]"
+                    : "border border-[#26262C] bg-[#18181C] text-[#E4E4E7]"
                 }`}
               >
                 {msg.content}
@@ -155,22 +155,22 @@ export default function DirectorChatPanel({
         })}
 
         {sending && (
-          <div className="flex items-center gap-2 text-xs text-[#8A8278]">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-[#C84B28]" />
+          <div className="flex items-center gap-2 text-xs text-[#71717A]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-400" />
             <span>Reviewing chapter context...</span>
           </div>
         )}
       </div>
 
-      {/* Subtle Quick Prompts */}
-      <div className="border-t border-[#F0ECE4] px-4 pt-2.5 pb-1.5 flex flex-wrap gap-1.5">
+      {/* Quick Prompts */}
+      <div className="border-t border-[#1E1E24] px-4 pt-2.5 pb-1.5 flex flex-wrap gap-1.5">
         {QUICK_DIRECTIONS.map((prompt) => (
           <button
             key={prompt}
             type="button"
             onClick={() => sendMessage(prompt)}
             disabled={sending}
-            className="rounded-md border border-[#E5E0D8] bg-[#FAF9F6] px-2 py-1 text-[10.5px] text-[#57514A] transition hover:border-[#161412]/35 hover:text-[#161412]"
+            className="rounded-md border border-[#26262C] bg-[#18181C] px-2 py-1 text-[10.5px] text-[#A1A1AA] transition hover:border-[#3F3F4A] hover:text-[#F4F4F5]"
           >
             {prompt}
           </button>
@@ -178,7 +178,7 @@ export default function DirectorChatPanel({
       </div>
 
       {error && (
-        <div className="mx-4 mt-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-[11px] text-red-700">
+        <div className="mx-4 mt-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-[11px] text-rose-300">
           {error}
         </div>
       )}
@@ -189,9 +189,9 @@ export default function DirectorChatPanel({
           e.preventDefault();
           sendMessage(input);
         }}
-        className="p-3 border-t border-[#E5E0D8] bg-white"
+        className="p-3 border-t border-[#26262C] bg-[#111114]"
       >
-        <div className="rounded-xl border border-[#E5E0D8] bg-[#FAF9F6] p-2 transition focus-within:border-[#161412] focus-within:bg-white">
+        <div className="rounded-xl border border-[#26262C] bg-[#18181C] p-2 transition focus-within:border-sky-400/70">
           <textarea
             rows={2}
             value={input}
@@ -203,7 +203,7 @@ export default function DirectorChatPanel({
               }
             }}
             placeholder={listening ? "Listening..." : `Direct as ${memberName}...`}
-            className="w-full resize-none bg-transparent px-1.5 py-0.5 text-xs text-[#161412] placeholder:text-[#9A9186] focus:outline-none"
+            className="w-full resize-none bg-transparent px-1.5 py-0.5 text-xs text-[#F4F4F5] placeholder:text-[#52525B] focus:outline-none"
           />
           <div className="mt-1 flex items-center justify-between">
             <button
@@ -211,8 +211,8 @@ export default function DirectorChatPanel({
               onClick={toggleVoiceDictation}
               className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium transition ${
                 listening
-                  ? "bg-[#C84B28] text-white"
-                  : "text-[#8A8278] hover:bg-[#F2EFE9] hover:text-[#161412]"
+                  ? "bg-sky-500 text-[#09090B] font-semibold"
+                  : "text-[#71717A] hover:bg-[#26262C] hover:text-[#F4F4F5]"
               }`}
               title="Dictate note with voice"
             >
@@ -222,7 +222,7 @@ export default function DirectorChatPanel({
             <button
               type="submit"
               disabled={sending || !input.trim()}
-              className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#161412] text-white transition hover:bg-[#C84B28] disabled:opacity-35"
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FAFAFA] text-[#09090B] transition hover:bg-[#E4E4E7] disabled:opacity-30"
               aria-label="Send message"
             >
               <ArrowUp className="h-3.5 w-3.5" />

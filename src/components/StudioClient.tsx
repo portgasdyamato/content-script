@@ -80,7 +80,7 @@ export default function StudioClient({
 
   if (!activeChapter) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-8 text-sm text-[#6E665D]">
+      <div className="flex min-h-screen items-center justify-center bg-[#09090B] p-8 text-sm text-[#A1A1AA]">
         No chapters found in this project.
       </div>
     );
@@ -128,34 +128,33 @@ export default function StudioClient({
   ];
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#F8F6F1]">
-      {/* Slim Editorial Studio Topbar */}
-      <header className="z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#E5E0D8] bg-white px-4 sm:px-5">
-        {/* Left: Breadcrumb + Chapter Selector */}
+    <div className="flex h-screen flex-col overflow-hidden bg-[#09090B] text-[#F4F4F5]">
+      {/* Slim Dark Topbar */}
+      <header className="z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#26262C] bg-[#111114] px-4 sm:px-5">
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/"
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#6E665D] transition hover:bg-[#F2EFE9] hover:text-[#161412]"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#A1A1AA] transition hover:bg-[#1F1F24] hover:text-[#FAFAFA]"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Library</span>
           </Link>
 
-          <span className="text-[#D4CDC2]">/</span>
+          <span className="text-[#3A3A44]">/</span>
 
-          <h1 className="truncate font-serif text-[16px] font-medium tracking-tight text-[#161412]">
+          <h1 className="truncate font-serif text-[16px] font-medium tracking-tight text-[#FAFAFA]">
             {project.title}
           </h1>
 
           {/* Chapter Switcher */}
-          <div className="ml-1 flex items-center gap-1.5 border-l border-[#E5E0D8] pl-3">
+          <div className="ml-1 flex items-center gap-1.5 border-l border-[#26262C] pl-3">
             <select
               value={activeChapter.id}
               onChange={(e) => setActiveChapterId(e.target.value)}
-              className="rounded-md border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs font-medium text-[#161412] transition hover:border-[#D4CDC2] focus:border-[#161412] focus:outline-none"
+              className="rounded-md border border-[#26262C] bg-[#18181C] px-2.5 py-1 text-xs font-medium text-[#F4F4F5] transition hover:border-[#3A3A44] focus:border-sky-400/70 focus:outline-none"
             >
               {project.chapters.map((ch) => (
-                <option key={ch.id} value={ch.id}>
+                <option key={ch.id} value={ch.id} className="bg-[#18181C] text-[#F4F4F5]">
                   Ch. {ch.number} — {ch.title}
                 </option>
               ))}
@@ -169,18 +168,18 @@ export default function StudioClient({
                   value={newChapterTitle}
                   onChange={(e) => setNewChapterTitle(e.target.value)}
                   placeholder={`Chapter ${project.chapters.length + 1}`}
-                  className="w-32 rounded-md border border-[#161412] bg-white px-2 py-1 text-xs focus:outline-none"
+                  className="w-32 rounded-md border border-sky-400/70 bg-[#18181C] px-2 py-1 text-xs text-[#F4F4F5] focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="rounded-md bg-[#161412] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#C84B28]"
+                  className="rounded-md bg-[#FAFAFA] px-2.5 py-1 text-xs font-semibold text-[#09090B] hover:bg-[#E4E4E7]"
                 >
                   Add
                 </button>
                 <button
                   type="button"
                   onClick={() => setAddingChapter(false)}
-                  className="rounded-md px-1.5 py-1 text-xs text-[#8A8278] hover:text-[#161412]"
+                  className="rounded-md px-1.5 py-1 text-xs text-[#71717A] hover:text-[#F4F4F5]"
                 >
                   Cancel
                 </button>
@@ -188,7 +187,7 @@ export default function StudioClient({
             ) : (
               <button
                 onClick={() => setAddingChapter(true)}
-                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#6E665D] transition hover:bg-[#F2EFE9] hover:text-[#161412]"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#A1A1AA] transition hover:bg-[#1F1F24] hover:text-[#FAFAFA]"
                 title="Add new chapter"
               >
                 <Plus className="h-3.5 w-3.5" />
@@ -198,45 +197,45 @@ export default function StudioClient({
           </div>
         </div>
 
-        {/* Right: Utilities */}
+        {/* Utilities */}
         <div className="flex items-center gap-1.5">
           <button
             onClick={handleChangeMember}
-            className="hidden lg:inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#6E665D] transition hover:bg-[#F2EFE9] hover:text-[#161412]"
+            className="hidden lg:inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#A1A1AA] transition hover:bg-[#1F1F24] hover:text-[#FAFAFA]"
             title="Change your team name"
           >
-            <User className="h-3.5 w-3.5 text-[#8A8278]" />
+            <User className="h-3.5 w-3.5 text-[#71717A]" />
             {memberName}
           </button>
 
           <a
             href={`/api/projects/${project.id}/chapters/${activeChapter.id}/export?format=md`}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#E5E0D8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#161412] transition hover:border-[#D4CDC2] hover:bg-[#FAF9F6]"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#26262C] bg-[#18181C] px-2.5 py-1.5 text-xs font-medium text-[#E4E4E7] transition hover:border-[#3A3A44] hover:bg-[#1F1F24]"
             title="Export chapter production script (.md)"
           >
-            <Download className="h-3.5 w-3.5 text-[#6E665D]" />
+            <Download className="h-3.5 w-3.5 text-[#A1A1AA]" />
             <span className="hidden sm:inline">Export</span>
           </a>
 
           <button
             onClick={() => setSettingsOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-md border border-[#E5E0D8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#161412] transition hover:border-[#D4CDC2] hover:bg-[#FAF9F6]"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#26262C] bg-[#18181C] px-2.5 py-1.5 text-xs font-medium text-[#E4E4E7] transition hover:border-[#3A3A44] hover:bg-[#1F1F24]"
             title="Studio Settings"
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                settings.hasApiKey ? "bg-[#245E45]" : "bg-[#C84B28]"
+                settings.hasApiKey ? "bg-emerald-400" : "bg-sky-400"
               }`}
             />
-            <Settings className="h-3.5 w-3.5 text-[#6E665D]" />
+            <Settings className="h-3.5 w-3.5 text-[#A1A1AA]" />
           </button>
 
           <button
             onClick={() => setChatOpen((v) => !v)}
             className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
               chatOpen
-                ? "border-[#161412] bg-[#161412] text-white"
-                : "border-[#E5E0D8] bg-white text-[#161412] hover:bg-[#FAF9F6]"
+                ? "border-[#FAFAFA] bg-[#FAFAFA] text-[#09090B] font-semibold"
+                : "border-[#26262C] bg-[#18181C] text-[#E4E4E7] hover:border-[#3A3A44] hover:bg-[#1F1F24]"
             }`}
             title="Toggle AI Director"
           >
@@ -248,10 +247,9 @@ export default function StudioClient({
 
       {/* Main Split Workspace */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Left: Connected Workflow Rail + Main Canvas */}
         <div className="flex flex-1 flex-col overflow-hidden">
-          {/* Editorial Connected Tab Rail */}
-          <nav className="flex shrink-0 items-center gap-6 overflow-x-auto border-b border-[#E5E0D8] bg-white/75 px-6 backdrop-blur-xs">
+          {/* Connected Workflow Rail */}
+          <nav className="flex shrink-0 items-center gap-6 overflow-x-auto border-b border-[#26262C] bg-[#0D0D10] px-6">
             {steps.map((step) => {
               const isActive = activeStep === step.id;
               return (
@@ -260,34 +258,34 @@ export default function StudioClient({
                   onClick={() => setActiveStep(step.id)}
                   className={`relative flex shrink-0 items-center gap-2.5 py-3 text-xs transition ${
                     isActive
-                      ? "font-semibold text-[#161412]"
-                      : "font-medium text-[#7A7268] hover:text-[#161412]"
+                      ? "font-semibold text-[#FAFAFA]"
+                      : "font-medium text-[#71717A] hover:text-[#D4D4D8]"
                   }`}
                 >
                   <span
                     className={`flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] transition ${
                       step.done
-                        ? "bg-[#245E45]/12 text-[#245E45]"
+                        ? "bg-emerald-400/15 text-emerald-400"
                         : isActive
-                        ? "bg-[#161412] text-white"
-                        : "bg-[#F2EFE9] text-[#8A8278]"
+                        ? "bg-[#FAFAFA] text-[#09090B]"
+                        : "bg-[#18181C] text-[#71717A]"
                     }`}
                   >
                     {step.done ? <Check className="h-3 w-3" /> : step.num}
                   </span>
                   <span>{step.label}</span>
-                  <span className="font-mono text-[10px] text-[#9A9186] tabular-nums">
+                  <span className="font-mono text-[10px] text-[#52525B] tabular-nums">
                     {step.meta}
                   </span>
                   {isActive && (
-                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#161412]" />
+                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#FAFAFA]" />
                   )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Active Step Scrollable Canvas */}
+          {/* Active Step Canvas */}
           <main className="flex-1 overflow-y-auto px-5 py-7 sm:px-8">
             <div className="mx-auto max-w-6xl">
               {activeStep === "upload" && (
@@ -322,7 +320,7 @@ export default function StudioClient({
           </main>
         </div>
 
-        {/* Right: Docked AI Director Panel */}
+        {/* Docked AI Director Panel */}
         {chatOpen && (
           <div className="w-80 xl:w-[360px] shrink-0 h-full hidden lg:block">
             <DirectorChatPanel

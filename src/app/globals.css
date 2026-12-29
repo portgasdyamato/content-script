@@ -7,17 +7,17 @@
 }
 
 :root {
-  --canvas: #f8f6f1;
-  --surface: #ffffff;
-  --surface-muted: #f2efe9;
-  --border: #e5e0d8;
-  --border-strong: #d4cdc2;
-  --ink: #161412;
-  --ink-secondary: #57514a;
-  --ink-muted: #8a8278;
-  --accent: #c84b28;
-  --accent-hover: #ae3e1f;
-  --forest: #245e45;
+  color-scheme: dark;
+  --canvas: #09090b;
+  --surface: #111114;
+  --surface-muted: #18181c;
+  --border: #26262c;
+  --border-strong: #3a3a44;
+  --ink: #f4f4f5;
+  --ink-secondary: #a1a1aa;
+  --ink-muted: #71717a;
+  --accent: #38bdf8;
+  --emerald: #34d399;
 }
 
 * {
@@ -28,6 +28,7 @@ html {
   scroll-behavior: smooth;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+  background-color: var(--canvas);
 }
 
 body {
@@ -36,17 +37,17 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* Crisp editorial focus rings */
+/* Crisp dark focus rings */
 input:focus-visible,
 textarea:focus-visible,
 select:focus-visible,
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid rgba(200, 75, 40, 0.35);
+  outline: 2px solid rgba(56, 189, 248, 0.45);
   outline-offset: 1px;
 }
 
-/* Subtle custom scrollbars */
+/* Subtle dark scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -55,9 +56,9 @@ a:focus-visible {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d8d1c7;
+  background: #2c2c34;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #bfb6a9;
+  background: #3f3f4a;
 }
