@@ -3,18 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
-  BookOpen,
+  ChevronLeft,
   Plus,
   Settings,
   Download,
-  MessageSquare,
-  Upload,
-  Palette,
-  Film,
+  PanelRight,
   User,
-  CheckCircle2,
-  AlertCircle,
+  Check,
 } from "lucide-react";
 import { BookProject, PublicAppSettings } from "@/lib/types";
 import SettingsModal from "./SettingsModal";
@@ -76,7 +71,7 @@ export default function StudioClient({
   }
 
   function handleChangeMember() {
-    const next = window.prompt("Enter your name (shown on uploads & team chat):", memberName);
+    const next = window.prompt("Your name (appears on uploads & chat):", memberName);
     if (next && next.trim()) {
       setMemberName(next.trim());
       window.localStorage.setItem(MEMBER_STORAGE_KEY, next.trim());
@@ -85,7 +80,7 @@ export default function StudioClient({
 
   if (!activeChapter) {
     return (
-      <div className="flex min-h-screen items-center justify-center p-8 text-sm text-[#6E6256]">
+      <div className="flex min-h-screen items-center justify-center p-8 text-sm text-[#6E665D]">
         No chapters found in this project.
       </div>
     );
@@ -101,80 +96,67 @@ export default function StudioClient({
     id: StudioStep;
     num: string;
     label: string;
-    badge: string;
+    meta: string;
     done: boolean;
-    icon: typeof Upload;
   }> = [
     {
       id: "upload",
       num: "01",
-      label: "Upload Pages",
-      badge: `${activeChapter.referencePages.length} pages`,
+      label: "Reference Pages",
+      meta: `${activeChapter.referencePages.length}`,
       done: activeChapter.referencePages.length > 0,
-      icon: Upload,
     },
     {
       id: "decode",
       num: "02",
-      label: "Style Bible & Storyline (Scenes / Subscenes)",
-      badge:
+      label: "Style Bible & Storyline",
+      meta:
         sceneCount > 0
-          ? `${sceneCount} scenes · ${subsceneCount} subscenes`
+          ? `${sceneCount}sc · ${subsceneCount}sub`
           : project.styleBible
-          ? "Style OK"
-          : activeChapter.digitizedContent
-          ? "Digitized"
-          : "Pending",
+          ? "Style"
+          : "—",
       done: Boolean(project.styleBible && sceneCount > 0),
-      icon: Palette,
     },
     {
       id: "prompts",
       num: "03",
-      label: "Frame & Scene-from-Frame Prompts",
-      badge: `${activeChapter.frames.length} frames`,
+      label: "Frame & Scene Prompts",
+      meta: `${activeChapter.frames.length}`,
       done: activeChapter.frames.length > 0,
-      icon: Film,
     },
   ];
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#FAF7F2]">
-      {/* Top Bar */}
-      <header className="z-20 flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-[#E6DDD0] bg-white px-5 py-3">
-        <div className="flex items-center gap-3">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#F8F6F1]">
+      {/* Slim Editorial Studio Topbar */}
+      <header className="z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-[#E5E0D8] bg-white px-4 sm:px-5">
+        {/* Left: Breadcrumb + Chapter Selector */}
+        <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD0] bg-[#FAF7F2] px-2.5 py-1.5 text-xs font-medium text-[#5D5247] hover:bg-[#EFE8DC] hover:text-[#1E1A16]"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#6E665D] transition hover:bg-[#F2EFE9] hover:text-[#161412]"
           >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Library
+            <ChevronLeft className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Library</span>
           </Link>
 
-          <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1E1A16] text-white">
-              <BookOpen className="h-4 w-4" />
-            </div>
-            <div>
-              <h1 className="font-serif text-base font-semibold leading-tight text-[#1E1A16]">
-                {project.title}
-              </h1>
-              <div className="text-[11px] text-[#7D7063]">
-                {project.styleBible ? "1-to-1 Style Bible Ready" : "Style Bible pending"}
-              </div>
-            </div>
-          </div>
+          <span className="text-[#D4CDC2]">/</span>
+
+          <h1 className="truncate font-serif text-[16px] font-medium tracking-tight text-[#161412]">
+            {project.title}
+          </h1>
 
           {/* Chapter Switcher */}
-          <div className="ml-2 flex items-center gap-1.5 border-l border-[#E6DDD0] pl-3">
+          <div className="ml-1 flex items-center gap-1.5 border-l border-[#E5E0D8] pl-3">
             <select
               value={activeChapter.id}
               onChange={(e) => setActiveChapterId(e.target.value)}
-              className="rounded-xl border border-[#DDD2C2] bg-[#FAF7F2] px-3 py-1.5 text-xs font-semibold text-[#1E1A16] focus:border-[#D45530] focus:outline-none"
+              className="rounded-md border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs font-medium text-[#161412] transition hover:border-[#D4CDC2] focus:border-[#161412] focus:outline-none"
             >
               {project.chapters.map((ch) => (
                 <option key={ch.id} value={ch.id}>
-                  Ch. {ch.number}: {ch.title}
+                  Ch. {ch.number} — {ch.title}
                 </option>
               ))}
             </select>
@@ -187,18 +169,18 @@ export default function StudioClient({
                   value={newChapterTitle}
                   onChange={(e) => setNewChapterTitle(e.target.value)}
                   placeholder={`Chapter ${project.chapters.length + 1}`}
-                  className="w-36 rounded-lg border border-[#D45530] bg-white px-2.5 py-1 text-xs focus:outline-none"
+                  className="w-32 rounded-md border border-[#161412] bg-white px-2 py-1 text-xs focus:outline-none"
                 />
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#D45530] px-2.5 py-1 text-xs font-semibold text-white"
+                  className="rounded-md bg-[#161412] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#C84B28]"
                 >
                   Add
                 </button>
                 <button
                   type="button"
                   onClick={() => setAddingChapter(false)}
-                  className="rounded-lg px-2 py-1 text-xs text-[#7D7063] hover:text-[#1E1A16]"
+                  className="rounded-md px-1.5 py-1 text-xs text-[#8A8278] hover:text-[#161412]"
                 >
                   Cancel
                 </button>
@@ -206,110 +188,107 @@ export default function StudioClient({
             ) : (
               <button
                 onClick={() => setAddingChapter(true)}
-                className="inline-flex items-center gap-1 rounded-xl border border-[#DDD2C2] bg-white px-2.5 py-1.5 text-xs font-medium text-[#5D5247] hover:bg-[#FAF7F2]"
+                className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-[#6E665D] transition hover:bg-[#F2EFE9] hover:text-[#161412]"
+                title="Add new chapter"
               >
                 <Plus className="h-3.5 w-3.5" />
-                Chapter
+                <span className="hidden md:inline">Chapter</span>
               </button>
             )}
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {/* Right: Utilities */}
+        <div className="flex items-center gap-1.5">
           <button
             onClick={handleChangeMember}
-            className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD0] bg-[#FAF7F2] px-3 py-1.5 text-xs font-medium text-[#4A4036] hover:bg-[#EFE8DC]"
-            title="Click to change your team name"
+            className="hidden lg:inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-[#6E665D] transition hover:bg-[#F2EFE9] hover:text-[#161412]"
+            title="Change your team name"
           >
-            <User className="h-3.5 w-3.5 text-[#D45530]" />
+            <User className="h-3.5 w-3.5 text-[#8A8278]" />
             {memberName}
           </button>
 
           <a
             href={`/api/projects/${project.id}/chapters/${activeChapter.id}/export?format=md`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E6DDD0] bg-white px-3 py-1.5 text-xs font-semibold text-[#1E1A16] hover:bg-[#FAF7F2]"
-            title="Download full chapter production script (.md)"
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#E5E0D8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#161412] transition hover:border-[#D4CDC2] hover:bg-[#FAF9F6]"
+            title="Export chapter production script (.md)"
           >
-            <Download className="h-3.5 w-3.5 text-[#2B6E52]" />
-            Export Script
+            <Download className="h-3.5 w-3.5 text-[#6E665D]" />
+            <span className="hidden sm:inline">Export</span>
           </a>
 
           <button
             onClick={() => setSettingsOpen(true)}
-            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-              settings.hasApiKey
-                ? "border-[#E6DDD0] bg-white text-[#1E1A16] hover:bg-[#FAF7F2]"
-                : "border-[#D45530] bg-[#D45530]/10 text-[#B34020]"
-            }`}
+            className="inline-flex items-center gap-1.5 rounded-md border border-[#E5E0D8] bg-white px-2.5 py-1.5 text-xs font-medium text-[#161412] transition hover:border-[#D4CDC2] hover:bg-[#FAF9F6]"
+            title="Studio Settings"
           >
-            {settings.hasApiKey ? (
-              <CheckCircle2 className="h-3.5 w-3.5 text-[#2B6E52]" />
-            ) : (
-              <AlertCircle className="h-3.5 w-3.5 text-[#D45530]" />
-            )}
-            <Settings className="h-3.5 w-3.5" />
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${
+                settings.hasApiKey ? "bg-[#245E45]" : "bg-[#C84B28]"
+              }`}
+            />
+            <Settings className="h-3.5 w-3.5 text-[#6E665D]" />
           </button>
 
           <button
             onClick={() => setChatOpen((v) => !v)}
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition ${
               chatOpen
-                ? "bg-[#1E1A16] text-white"
-                : "border border-[#E6DDD0] bg-white text-[#1E1A16] hover:bg-[#FAF7F2]"
+                ? "border-[#161412] bg-[#161412] text-white"
+                : "border-[#E5E0D8] bg-white text-[#161412] hover:bg-[#FAF9F6]"
             }`}
+            title="Toggle AI Director"
           >
-            <MessageSquare className="h-3.5 w-3.5" />
-            AI Director
+            <PanelRight className="h-3.5 w-3.5" />
+            <span className="hidden sm:inline">Director</span>
           </button>
         </div>
       </header>
 
-      {/* Main Split Body */}
+      {/* Main Split Workspace */}
       <div className="flex flex-1 overflow-hidden">
-        {/* Left: Pipeline Steps + Content */}
+        {/* Left: Connected Workflow Rail + Main Canvas */}
         <div className="flex flex-1 flex-col overflow-hidden">
-          {/* 3-Step Pipeline Tab Bar */}
-          <nav className="flex shrink-0 items-center gap-2 overflow-x-auto border-b border-[#E6DDD0] bg-[#FAF7F2] px-5 py-2.5">
+          {/* Editorial Connected Tab Rail */}
+          <nav className="flex shrink-0 items-center gap-6 overflow-x-auto border-b border-[#E5E0D8] bg-white/75 px-6 backdrop-blur-xs">
             {steps.map((step) => {
-              const Icon = step.icon;
               const isActive = activeStep === step.id;
               return (
                 <button
                   key={step.id}
                   onClick={() => setActiveStep(step.id)}
-                  className={`flex shrink-0 items-center gap-2.5 rounded-xl border px-3.5 py-2 text-left transition ${
+                  className={`relative flex shrink-0 items-center gap-2.5 py-3 text-xs transition ${
                     isActive
-                      ? "border-[#1E1A16] bg-[#1E1A16] text-white shadow-xs"
-                      : "border-[#E6DDD0] bg-white text-[#4A4036] hover:border-[#C9BCAA]"
+                      ? "font-semibold text-[#161412]"
+                      : "font-medium text-[#7A7268] hover:text-[#161412]"
                   }`}
                 >
                   <span
-                    className={`font-mono text-[11px] font-bold ${
-                      isActive ? "text-[#F09A7E]" : "text-[#D45530]"
+                    className={`flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] transition ${
+                      step.done
+                        ? "bg-[#245E45]/12 text-[#245E45]"
+                        : isActive
+                        ? "bg-[#161412] text-white"
+                        : "bg-[#F2EFE9] text-[#8A8278]"
                     }`}
                   >
-                    {step.num}
+                    {step.done ? <Check className="h-3 w-3" /> : step.num}
                   </span>
-                  <Icon className="h-3.5 w-3.5 opacity-80" />
-                  <span className="text-xs font-semibold">{step.label}</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-medium ${
-                      isActive
-                        ? "bg-white/15 text-white"
-                        : step.done
-                        ? "bg-[#2B6E52]/12 text-[#2B6E52]"
-                        : "bg-[#FAF7F2] text-[#7D7063]"
-                    }`}
-                  >
-                    {step.badge}
+                  <span>{step.label}</span>
+                  <span className="font-mono text-[10px] text-[#9A9186] tabular-nums">
+                    {step.meta}
                   </span>
+                  {isActive && (
+                    <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-[#161412]" />
+                  )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Active Step Canvas */}
-          <main className="flex-1 overflow-y-auto p-6">
+          {/* Active Step Scrollable Canvas */}
+          <main className="flex-1 overflow-y-auto px-5 py-7 sm:px-8">
             <div className="mx-auto max-w-6xl">
               {activeStep === "upload" && (
                 <UploadPagesTab
@@ -343,9 +322,9 @@ export default function StudioClient({
           </main>
         </div>
 
-        {/* Right: AI Director Chat Drawer */}
+        {/* Right: Docked AI Director Panel */}
         {chatOpen && (
-          <div className="w-80 xl:w-96 shrink-0 h-full hidden lg:block">
+          <div className="w-80 xl:w-[360px] shrink-0 h-full hidden lg:block">
             <DirectorChatPanel
               project={project}
               chapter={activeChapter}

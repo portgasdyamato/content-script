@@ -1,22 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
-  Sparkles,
   Loader2,
   Copy,
   Check,
   Save,
   Plus,
   Trash2,
-  Film,
-  Image as ImageIcon,
-  Shuffle,
-  SlidersHorizontal,
   Code2,
   Eye,
   Lock,
   Download,
+  RefreshCw,
 } from "lucide-react";
 import { ASPECT_RATIOS, BookProject, Chapter, FrameBeat } from "@/lib/types";
 import {
@@ -41,8 +37,9 @@ export default function PromptsTab({
   onOpenSettings,
 }: PromptsTabProps) {
   const [framesDraft, setFramesDraft] = useState<FrameBeat[]>(chapter.frames);
-  const [beatCount, setBeatCount] = useState<number>(0); // 0 = Match Subscenes
+  const [beatCount, setBeatCount] = useState<number>(0);
   const [aspectRatio, setAspectRatio] = useState<string>(defaultAspectRatio || "16:9");
+  const [sceneFilter, setSceneFilter] = useState<number | "all">("all");
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
@@ -52,7 +49,21 @@ export default function PromptsTab({
 
   useEffect(() => {
     setFramesDraft(chapter.frames);
+    setSceneFilter("all");
   }, [chapter.id, chapter.frames]);
+
+  const availableScenes = useMemo(() => {
+    const set = new Set<number>();
+    for (const f of framesDraft) {
+      if (f.sceneNumber) set.add(f.sceneNumber);
+    }
+    return Array.from(set).sort((a, b) => a - b);
+  }, [framesDraft]);
+
+  const visibleFrames = useMemo(() => {
+    if (sceneFilter === "all") return framesDraft;
+    return framesDraft.filter((f) => (f.sceneNumber || 1) === sceneFilter);
+  }, [framesDraft, sceneFilter]);
 
   async function handleGeneratePrompts() {
     setGenerating(true);
@@ -107,16 +118,18 @@ export default function PromptsTab({
     const newBeat: FrameBeat = {
       id: crypto.randomUUID(),
       index: idx,
-      sceneNumber: 1,
-      sceneTitle: "Scene 1",
-      subsceneCode: `1${String.fromCharCode(64 + ((idx - 1) % 26) + 1)}`,
+      sceneNumber: sceneFilter === "all" ? 1 : sceneFilter,
+      sceneTitle: `Scene ${sceneFilter === "all" ? 1 : sceneFilter}`,
+      subsceneCode: `${sceneFilter === "all" ? 1 : sceneFilter}${String.fromCharCode(
+        64 + ((idx - 1) % 26) + 1
+      )}`,
       title: `Frame ${idx}`,
       storylineBeat: "",
       rhymeLine: "",
       durationSeconds: 5,
       aspectRatio,
-      cameraMovement: "Slow gentle push-in",
-      transitionType: "Soft watercolor dissolve",
+      cameraMovement: "Slow push-in",
+      transitionType: "Soft dissolve",
       framePromptTemplate:
         "2D children's picture-book illustration of {{subject_action}} in {{setting_detail}}, with {{lighting_mood}} lighting, preserving the book's exact hand-illustrated art style.",
       scenePromptTemplate:
@@ -151,14 +164,59 @@ export default function PromptsTab({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8A8278]">
+            Step 03 · Production Shot Deck
+          </p>
+          <h2 className="font-serif text-2xl font-medium tracking-tight text-[#161412]">
+            Frame &amp; Scene-from-Frame Prompts
+          </h2>
+          <p className="text-xs text-[#6E665D]">
+            Copy-ready prompts for generating each still frame, animating the scene from that
+            frame, and transitioning to the next subscene.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleGeneratePrompts}
+            disabled={generating}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#C84B28] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#AE3E1F] disabled:opacity-45"
+          >
+            {generating ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="h-3.5 w-3.5" />
+            )}
+            {generating
+              ? "Generating Prompts..."
+              : framesDraft.length > 0
+              ? "Regenerate Prompts"
+              : "Generate Prompts"}
+          </button>
+
+          {framesDraft.length > 0 && (
+            <a
+              href={`/api/projects/${project.id}/chapters/${chapter.id}/export?format=md`}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#161412] px-3.5 py-2 text-xs font-medium text-white transition hover:bg-[#2F2B27]"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export Script
+            </a>
+          )}
+        </div>
+      </div>
+
       {error && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
           <span>{error}</span>
           {error.toLowerCase().includes("api key") && (
             <button
               onClick={onOpenSettings}
-              className="rounded-lg bg-red-600 px-3 py-1 font-semibold text-white hover:bg-red-700"
+              className="rounded-md bg-red-600 px-3 py-1 font-medium text-white hover:bg-red-700"
             >
               Open Settings
             </button>
@@ -166,107 +224,101 @@ export default function PromptsTab({
         </div>
       )}
 
-      {/* Control Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E6DDD0] bg-white p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 text-xs">
-            <label className="font-semibold text-[#5D5247]">Frames:</label>
-            <select
-              value={beatCount}
-              onChange={(e) => setBeatCount(Number(e.target.value))}
-              className="rounded-lg border border-[#DDD2C2] bg-[#FAF7F2] px-2.5 py-1.5 text-xs font-medium text-[#1E1A16]"
-            >
-              <option value={0}>Auto (match Scenes &amp; Subscenes)</option>
-              <option value={4}>4 Frames</option>
-              <option value={6}>6 Frames</option>
-              <option value={8}>8 Frames</option>
-              <option value={10}>10 Frames</option>
-            </select>
-          </div>
-          <div className="flex items-center gap-2 text-xs">
-            <label className="font-semibold text-[#5D5247]">Aspect:</label>
-            <select
-              value={aspectRatio}
-              onChange={(e) => setAspectRatio(e.target.value)}
-              className="rounded-lg border border-[#DDD2C2] bg-[#FAF7F2] px-2.5 py-1.5 font-mono text-xs text-[#1E1A16]"
-            >
-              {ASPECT_RATIOS.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
+      {/* Slim Control & Scene Filter Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5E0D8] bg-white px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {availableScenes.length > 1 && (
+            <div className="flex items-center gap-1 pr-3 mr-2 border-r border-[#EFECE6]">
+              <button
+                onClick={() => setSceneFilter("all")}
+                className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+                  sceneFilter === "all"
+                    ? "bg-[#161412] text-white"
+                    : "text-[#6E665D] hover:bg-[#F2EFE9] hover:text-[#161412]"
+                }`}
+              >
+                All ({framesDraft.length})
+              </button>
+              {availableScenes.map((num) => (
+                <button
+                  key={num}
+                  onClick={() => setSceneFilter(num)}
+                  className={`rounded-md px-2.5 py-1 font-mono text-[11px] transition ${
+                    sceneFilter === num
+                      ? "bg-[#161412] text-white"
+                      : "text-[#6E665D] hover:bg-[#F2EFE9] hover:text-[#161412]"
+                  }`}
+                >
+                  Sc {num}
+                </button>
               ))}
-            </select>
-          </div>
+            </div>
+          )}
+
+          <select
+            value={beatCount}
+            onChange={(e) => setBeatCount(Number(e.target.value))}
+            className="rounded-md border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs text-[#161412]"
+          >
+            <option value={0}>Auto (match subscenes)</option>
+            <option value={4}>4 Frames</option>
+            <option value={6}>6 Frames</option>
+            <option value={8}>8 Frames</option>
+            <option value={10}>10 Frames</option>
+          </select>
+
+          <select
+            value={aspectRatio}
+            onChange={(e) => setAspectRatio(e.target.value)}
+            className="rounded-md border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 py-1 font-mono text-xs text-[#161412]"
+          >
+            {ASPECT_RATIOS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             onClick={addManualBeat}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD2C2] bg-white px-3 py-2 text-xs font-semibold text-[#4A4036] hover:bg-[#FAF7F2]"
+            className="inline-flex items-center gap-1 rounded-md border border-[#E5E0D8] bg-white px-2.5 py-1 text-xs font-medium text-[#57514A] hover:border-[#161412] hover:text-[#161412]"
           >
             <Plus className="h-3.5 w-3.5" />
-            Add Frame
+            Frame
           </button>
           {framesDraft.length > 0 && (
             <button
               onClick={() => handleSaveFrames(framesDraft)}
               disabled={saving}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD2C2] bg-[#FAF7F2] px-3.5 py-2 text-xs font-semibold text-[#1E1A16] hover:bg-[#EFE8DC]"
+              className="inline-flex items-center gap-1.5 rounded-md border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 py-1 text-xs font-medium text-[#161412] hover:border-[#161412]"
             >
               {savedToast ? (
-                <Check className="h-3.5 w-3.5 text-[#2B6E52]" />
+                <Check className="h-3.5 w-3.5 text-[#245E45]" />
               ) : (
-                <Save className="h-3.5 w-3.5" />
+                <Save className="h-3 w-3 text-[#8A8278]" />
               )}
-              {savedToast ? "Saved" : "Save All Changes"}
+              {savedToast ? "Saved" : "Save"}
             </button>
-          )}
-          <button
-            onClick={handleGeneratePrompts}
-            disabled={generating}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#D45530] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#BA4624] disabled:opacity-50"
-          >
-            {generating ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="h-3.5 w-3.5" />
-            )}
-            {generating
-              ? "Generating Frame & Scene Prompts..."
-              : framesDraft.length > 0
-              ? "Regenerate All Prompts"
-              : "Generate Frame & Scene Prompts"}
-          </button>
-          {framesDraft.length > 0 && (
-            <a
-              href={`/api/projects/${project.id}/chapters/${chapter.id}/export?format=md`}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#2B6E52] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#225841]"
-            >
-              <Download className="h-3.5 w-3.5" />
-              Export Full Script
-            </a>
           )}
         </div>
       </div>
 
-      {/* Frames List */}
+      {/* Production Shot Cards */}
       {framesDraft.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-[#D8CCBA] bg-white/70 p-12 text-center space-y-2.5">
-          <Film className="mx-auto h-8 w-8 text-[#B0A291]" />
-          <h3 className="font-serif text-lg font-semibold text-[#1E1A16]">
-            No frame or scene prompts generated for {chapter.title} yet
-          </h3>
-          <p className="mx-auto max-w-lg text-xs text-[#6E6256]">
-            Click <strong>Generate Frame &amp; Scene Prompts</strong> to generate per-subscene{" "}
-            <strong>Frame Generation Prompts</strong> (still image with 1-to-1 art style lock),{" "}
-            <strong>Scene Generation Prompts from that Frame</strong> (image-to-video), and{" "}
-            <strong>Transition Prompts</strong> with live-editable{" "}
-            <code className="font-mono">{"{{placeholders}}"}</code>.
+        <div className="rounded-xl border border-dashed border-[#D4CDC2] bg-white px-6 py-14 text-center space-y-2">
+          <p className="font-serif text-lg font-medium text-[#161412]">
+            No prompts generated for {chapter.title} yet
+          </p>
+          <p className="mx-auto max-w-md text-xs leading-relaxed text-[#6E665D]">
+            Click <strong>Generate Prompts</strong> above to create per-subscene Frame Generation
+            Prompts, Image-to-Video Scene Prompts from each frame, and Transition Prompts.
           </p>
         </div>
       ) : (
-        <div className="space-y-5">
-          {framesDraft.map((frame) => {
+        <div className="space-y-6">
+          {visibleFrames.map((frame) => {
             const isEditingTemplate = Boolean(editModeFrames[frame.id]);
             const placeholderKeys = extractPlaceholderKeys(
               frame.framePromptTemplate,
@@ -292,19 +344,19 @@ export default function PromptsTab({
             );
 
             return (
-              <div
+              <article
                 key={frame.id}
-                className="rounded-2xl border border-[#E6DDD0] bg-white shadow-2xs overflow-hidden"
+                className="rounded-xl border border-[#E5E0D8] bg-white overflow-hidden shadow-[0_1px_2px_rgba(22,20,18,0.03)]"
               >
-                {/* Frame Header */}
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1EAE0] bg-[#FAF7F2]/80 px-5 py-3.5">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-lg bg-[#1E1A16] px-2.5 py-1 font-mono text-xs font-bold text-white">
-                      Frame #{String(frame.index).padStart(2, "0")}
+                {/* Shot Header */}
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#EFECE6] bg-[#FAF9F6] px-5 py-3">
+                  <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+                    <span className="rounded bg-[#161412] px-2 py-0.5 font-mono text-[10.5px] font-medium text-white tabular-nums">
+                      FR {String(frame.index).padStart(2, "0")}
                     </span>
                     {frame.subsceneCode && (
-                      <span className="rounded-lg bg-[#D45530]/12 px-2.5 py-1 font-mono text-[11px] font-bold text-[#B34020]">
-                        Scene {frame.sceneNumber || 1} · Subscene {frame.subsceneCode}
+                      <span className="rounded bg-[#C84B28]/10 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[#C84B28]">
+                        SC {frame.sceneNumber || 1} · {frame.subsceneCode}
                       </span>
                     )}
                     <input
@@ -313,20 +365,15 @@ export default function PromptsTab({
                       onChange={(e) =>
                         updateFrame(frame.id, (f) => ({ ...f, title: e.target.value }))
                       }
-                      className="bg-transparent font-serif text-base font-semibold text-[#1E1A16] focus:bg-white focus:px-2 focus:rounded-md focus:outline-none"
+                      className="bg-transparent font-serif text-[16px] font-medium text-[#161412] focus:bg-white focus:px-2 focus:rounded focus:outline-none"
                     />
-                    <span className="rounded-full border border-[#E6DDD0] bg-white px-2.5 py-0.5 font-mono text-[11px] text-[#5D5247]">
-                      {frame.durationSeconds}s
-                    </span>
-                    <span className="rounded-full border border-[#E6DDD0] bg-white px-2.5 py-0.5 text-[11px] text-[#5D5247]">
-                      {frame.cameraMovement}
-                    </span>
-                    <span className="rounded-full border border-[#C98A2E]/30 bg-[#C98A2E]/10 px-2.5 py-0.5 text-[11px] font-medium text-[#8C5B12]">
-                      → {frame.transitionType}
-                    </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="hidden sm:inline font-mono text-[11px] text-[#8A8278] tabular-nums">
+                      {frame.durationSeconds}s · {frame.cameraMovement} · → {frame.transitionType}
+                    </span>
+
                     <button
                       onClick={() =>
                         setEditModeFrames((prev) => ({
@@ -334,23 +381,24 @@ export default function PromptsTab({
                           [frame.id]: !prev[frame.id],
                         }))
                       }
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#DDD2C2] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#4A4036] hover:bg-[#F3EDE3]"
+                      className="inline-flex items-center gap-1 rounded-md border border-[#E5E0D8] bg-white px-2 py-1 text-[11px] font-medium text-[#57514A] hover:border-[#161412] hover:text-[#161412]"
                     >
                       {isEditingTemplate ? (
                         <>
-                          <Eye className="h-3.5 w-3.5 text-[#2B6E52]" />
-                          Resolved View
+                          <Eye className="h-3 w-3 text-[#245E45]" />
+                          Resolved
                         </>
                       ) : (
                         <>
-                          <Code2 className="h-3.5 w-3.5 text-[#D45530]" />
-                          Edit Templates
+                          <Code2 className="h-3 w-3 text-[#8A8278]" />
+                          Template
                         </>
                       )}
                     </button>
+
                     <button
                       onClick={() => removeBeat(frame.id)}
-                      className="rounded-lg p-1.5 text-[#9C8E7E] hover:bg-red-50 hover:text-red-600"
+                      className="rounded-md p-1 text-[#A8A095] hover:bg-red-50 hover:text-red-600"
                       title="Delete frame"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -358,12 +406,12 @@ export default function PromptsTab({
                   </div>
                 </div>
 
-                <div className="p-5 space-y-4">
-                  {/* Storyline & Rhyme Row */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    <div className="rounded-xl border border-[#EFE7DB] bg-[#FAF7F2]/60 px-4 py-2.5">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-[#7D7063] block mb-1">
-                        Subscene Storyline Beat
+                <div className="p-5 space-y-5">
+                  {/* Storyline & Rhyme Strip */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-4 border-b border-[#F0ECE4]">
+                    <div className="space-y-1">
+                      <label className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#8A8278]">
+                        Subscene Storyline
                       </label>
                       <input
                         type="text"
@@ -371,13 +419,13 @@ export default function PromptsTab({
                         onChange={(e) =>
                           updateFrame(frame.id, (f) => ({ ...f, storylineBeat: e.target.value }))
                         }
-                        placeholder="What happens in this subscene..."
-                        className="w-full bg-transparent text-xs text-[#1E1A16] focus:outline-none"
+                        placeholder="Storyline beat for this subscene..."
+                        className="w-full bg-transparent text-xs leading-relaxed text-[#161412] placeholder:text-[#A8A095] focus:outline-none"
                       />
                     </div>
-                    <div className="rounded-xl border border-[#EFE7DB] bg-[#FAF7F2]/60 px-4 py-2.5">
-                      <label className="text-[10px] font-bold uppercase tracking-wider text-[#7D7063] block mb-1">
-                        Rhyme / Narration Line
+                    <div className="space-y-1">
+                      <label className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#8A8278]">
+                        Rhyme / Narration
                       </label>
                       <input
                         type="text"
@@ -385,26 +433,25 @@ export default function PromptsTab({
                         onChange={(e) =>
                           updateFrame(frame.id, (f) => ({ ...f, rhymeLine: e.target.value }))
                         }
-                        placeholder="Rhyme line or narration for this frame..."
-                        className="w-full bg-transparent font-serif text-sm italic text-[#1E1A16] focus:outline-none"
+                        placeholder="Rhyme line or voiceover..."
+                        className="w-full bg-transparent font-serif text-[13.5px] italic text-[#3E3731] placeholder:text-[#A8A095] focus:outline-none"
                       />
                     </div>
                   </div>
 
-                  {/* Editable Placeholders Strip */}
+                  {/* Live Placeholders Strip */}
                   {allKeys.length > 0 && (
-                    <div className="rounded-xl border border-[#D45530]/20 bg-[#D45530]/4 p-3.5 space-y-2.5">
-                      <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#B34020]">
-                        <SlidersHorizontal className="h-3.5 w-3.5" />
-                        Editable Placeholders (updates all prompts live)
-                      </div>
-                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="space-y-2">
+                      <span className="block font-mono text-[10px] uppercase tracking-[0.12em] text-[#8A8278]">
+                        Live Placeholders
+                      </span>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
                         {allKeys.map((key) => (
                           <div
                             key={key}
-                            className="flex flex-col rounded-lg border border-[#E6DDD0] bg-white px-2.5 py-1.5"
+                            className="rounded-lg border border-[#E5E0D8] bg-[#FAF9F6] px-2.5 py-1.5 transition focus-within:border-[#161412] focus-within:bg-white"
                           >
-                            <span className="font-mono text-[10px] font-semibold text-[#D45530]">
+                            <span className="block font-mono text-[10px] text-[#C84B28]">
                               {`{{${key}}}`}
                             </span>
                             <input
@@ -419,7 +466,7 @@ export default function PromptsTab({
                                   },
                                 }))
                               }
-                              className="mt-0.5 text-xs text-[#1E1A16] focus:outline-none"
+                              className="mt-0.5 w-full bg-transparent text-xs text-[#161412] focus:outline-none"
                               placeholder={`Set ${key}...`}
                             />
                           </div>
@@ -428,23 +475,21 @@ export default function PromptsTab({
                     </div>
                   )}
 
-                  {/* 3 Prompt Cards: Frame Generation, Scene-from-Frame Generation, Transition */}
+                  {/* 3-Column Prompt Deck */}
                   <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-                    {/* 1. Frame Generation Prompt (Image) */}
-                    <div className="flex flex-col rounded-xl border border-[#E6DDD0] bg-[#FAF7F2]/50 p-3.5 space-y-2">
+                    {/* 01 Frame Generation Prompt */}
+                    <div className="flex flex-col rounded-lg border border-[#E5E0D8] bg-[#FAF9F6]/70 p-4 space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E1A16]">
-                          <ImageIcon className="h-3.5 w-3.5 text-[#D45530]" />
-                          1. Frame Generation Prompt
+                        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#161412]">
+                          01 · Frame Prompt
                         </span>
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => copyText(`${frame.id}-frame`, resolvedFrame)}
-                            className="inline-flex items-center gap-1 rounded-md border border-[#DDD2C2] bg-white px-2 py-0.5 text-[10px] font-medium text-[#5D5247] hover:text-[#1E1A16]"
-                            title="Copy frame prompt"
+                            className="inline-flex items-center gap-1 rounded border border-[#E5E0D8] bg-white px-2 py-0.5 text-[10.5px] font-medium text-[#57514A] hover:border-[#161412] hover:text-[#161412]"
                           >
                             {copiedKey === `${frame.id}-frame` ? (
-                              <Check className="h-3 w-3 text-[#2B6E52]" />
+                              <Check className="h-3 w-3 text-[#245E45]" />
                             ) : (
                               <Copy className="h-3 w-3" />
                             )}
@@ -453,15 +498,15 @@ export default function PromptsTab({
                           {project.styleBible && (
                             <button
                               onClick={() => copyText(`${frame.id}-locked`, fullStyleLockedFrame)}
-                              className="inline-flex items-center gap-1 rounded-md border border-[#2B6E52]/30 bg-[#2B6E52]/10 px-2 py-0.5 text-[10px] font-semibold text-[#1F543D] hover:bg-[#2B6E52]/15"
-                              title="Copy frame prompt + full 1-to-1 Art Style Bible & Characters"
+                              className="inline-flex items-center gap-1 rounded border border-[#245E45]/25 bg-[#245E45]/8 px-2 py-0.5 text-[10.5px] font-medium text-[#245E45] hover:bg-[#245E45]/15"
+                              title="Copy prompt with full 1-to-1 Art Style Bible & Characters"
                             >
                               {copiedKey === `${frame.id}-locked` ? (
-                                <Check className="h-3 w-3 text-[#2B6E52]" />
+                                <Check className="h-3 w-3" />
                               ) : (
-                                <Lock className="h-3 w-3" />
+                                <Lock className="h-2.5 w-2.5" />
                               )}
-                              + Style Lock
+                              + Style
                             </button>
                           )}
                         </div>
@@ -476,28 +521,27 @@ export default function PromptsTab({
                               framePromptTemplate: e.target.value,
                             }))
                           }
-                          className="w-full flex-1 rounded-lg border border-[#DDD2C2] bg-white p-2.5 font-mono text-[11px] leading-relaxed text-[#1E1A16] focus:border-[#D45530] focus:outline-none"
+                          className="w-full flex-1 rounded-md border border-[#E5E0D8] bg-white p-2.5 font-mono text-[11px] leading-relaxed text-[#161412] focus:border-[#161412] focus:outline-none"
                         />
                       ) : (
-                        <p className="flex-1 text-xs leading-relaxed text-[#3E362E] whitespace-pre-wrap">
+                        <p className="flex-1 text-[12.5px] leading-[1.6] text-[#2F2B27] whitespace-pre-wrap">
                           {resolvedFrame}
                         </p>
                       )}
                     </div>
 
-                    {/* 2. Scene Generation Prompt (Image-to-Video FROM this Frame) */}
-                    <div className="flex flex-col rounded-xl border border-[#E6DDD0] bg-[#FAF7F2]/50 p-3.5 space-y-2">
+                    {/* 02 Scene Prompt (From This Frame) */}
+                    <div className="flex flex-col rounded-lg border border-[#E5E0D8] bg-[#FAF9F6]/70 p-4 space-y-2.5">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E1A16]">
-                          <Film className="h-3.5 w-3.5 text-[#2B6E52]" />
-                          2. Scene Prompt (From This Frame)
+                        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#245E45]">
+                          02 · Scene From Frame
                         </span>
                         <button
                           onClick={() => copyText(`${frame.id}-scene`, resolvedScene)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#DDD2C2] bg-white px-2 py-0.5 text-[10px] font-medium text-[#5D5247] hover:text-[#1E1A16]"
+                          className="inline-flex items-center gap-1 rounded border border-[#E5E0D8] bg-white px-2 py-0.5 text-[10.5px] font-medium text-[#57514A] hover:border-[#161412] hover:text-[#161412]"
                         >
                           {copiedKey === `${frame.id}-scene` ? (
-                            <Check className="h-3 w-3 text-[#2B6E52]" />
+                            <Check className="h-3 w-3 text-[#245E45]" />
                           ) : (
                             <Copy className="h-3 w-3" />
                           )}
@@ -514,28 +558,27 @@ export default function PromptsTab({
                               scenePromptTemplate: e.target.value,
                             }))
                           }
-                          className="w-full flex-1 rounded-lg border border-[#DDD2C2] bg-white p-2.5 font-mono text-[11px] leading-relaxed text-[#1E1A16] focus:border-[#D45530] focus:outline-none"
+                          className="w-full flex-1 rounded-md border border-[#E5E0D8] bg-white p-2.5 font-mono text-[11px] leading-relaxed text-[#161412] focus:border-[#161412] focus:outline-none"
                         />
                       ) : (
-                        <p className="flex-1 text-xs leading-relaxed text-[#3E362E] whitespace-pre-wrap">
+                        <p className="flex-1 text-[12.5px] leading-[1.6] text-[#2F2B27] whitespace-pre-wrap">
                           {resolvedScene}
                         </p>
                       )}
                     </div>
 
-                    {/* 3. Transition Prompt */}
-                    <div className="flex flex-col rounded-xl border border-[#E6DDD0] bg-[#FAF7F2]/50 p-3.5 space-y-2">
+                    {/* 03 Transition Prompt */}
+                    <div className="flex flex-col rounded-lg border border-[#E5E0D8] bg-[#FAF9F6]/70 p-4 space-y-2.5">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E1A16]">
-                          <Shuffle className="h-3.5 w-3.5 text-[#C98A2E]" />
-                          3. Transition Prompt
+                        <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#8A8278]">
+                          03 · Transition
                         </span>
                         <button
                           onClick={() => copyText(`${frame.id}-trans`, resolvedTransition)}
-                          className="inline-flex items-center gap-1 rounded-md border border-[#DDD2C2] bg-white px-2 py-0.5 text-[10px] font-medium text-[#5D5247] hover:text-[#1E1A16]"
+                          className="inline-flex items-center gap-1 rounded border border-[#E5E0D8] bg-white px-2 py-0.5 text-[10.5px] font-medium text-[#57514A] hover:border-[#161412] hover:text-[#161412]"
                         >
                           {copiedKey === `${frame.id}-trans` ? (
-                            <Check className="h-3 w-3 text-[#2B6E52]" />
+                            <Check className="h-3 w-3 text-[#245E45]" />
                           ) : (
                             <Copy className="h-3 w-3" />
                           )}
@@ -552,17 +595,17 @@ export default function PromptsTab({
                               transitionPromptTemplate: e.target.value,
                             }))
                           }
-                          className="w-full flex-1 rounded-lg border border-[#DDD2C2] bg-white p-2.5 font-mono text-[11px] leading-relaxed text-[#1E1A16] focus:border-[#D45530] focus:outline-none"
+                          className="w-full flex-1 rounded-md border border-[#E5E0D8] bg-white p-2.5 font-mono text-[11px] leading-relaxed text-[#161412] focus:border-[#161412] focus:outline-none"
                         />
                       ) : (
-                        <p className="flex-1 text-xs leading-relaxed text-[#3E362E] whitespace-pre-wrap">
+                        <p className="flex-1 text-[12.5px] leading-[1.6] text-[#2F2B27] whitespace-pre-wrap">
                           {resolvedTransition}
                         </p>
                       )}
                     </div>
                   </div>
                 </div>
-              </div>
+              </article>
             );
           })}
         </div>

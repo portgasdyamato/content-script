@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Storyframe — Picture Books to Video Prompts",
+  title: "Storyframe — Picture Book Adaptation Studio",
   description:
-    "Digitize picture books, preserve art style 1-to-1, generate frame, scene, and transition prompts, and render style-locked frames with OpenRouter.",
+    "Decode picture book art styles 1-to-1, structure storylines into scenes and subscenes, and craft frame-by-frame image and video prompts.",
 };
 
 export default function RootLayout({
@@ -18,11 +18,11 @@ export default function RootLayout({
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..700;1,9..144,400..600&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400..650;1,9..144,400..550&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
           rel="stylesheet"
         />
       </head>
-      <body className="min-h-screen bg-[#FAF7F2] text-[#1E1A16] antialiased font-sans selection:bg-[#D45530]/20 selection:text-[#1E1A16]">
+      <body className="min-h-screen bg-[#F8F6F1] text-[#161412] antialiased font-sans selection:bg-[#C84B28]/15 selection:text-[#161412]">
         {children}
       </body>
     </html>

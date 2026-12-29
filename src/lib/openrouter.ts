@@ -48,6 +48,94 @@ function messagesContainImages(
   );
 }
 
+async function callGeminiDirect(params: {
+  geminiApiKey: string;
+  messages: Array<{ role: "system" | "user" | "assistant"; content: MessageContent }>;
+  temperature?: number;
+  maxTokens?: number;
+  jsonMode?: boolean;
+}) {
+  const systemMsg = params.messages.find((m) => m.role === "system");
+  const systemText =
+    typeof systemMsg?.content === "string"
+      ? systemMsg.content
+      : Array.isArray(systemMsg?.content)
+      ? systemMsg.content
+          .filter((p): p is ContentPartText => p.type === "text")
+          .map((p) => p.text)
+          .join("\n")
+      : "";
+
+  const contents = params.messages
+    .filter((m) => m.role !== "system")
+    .map((m) => {
+      const role = m.role === "assistant" ? "model" : "user";
+      const parts: Array<Record<string, unknown>> = [];
+      if (typeof m.content === "string") {
+        parts.push({ text: m.content });
+      } else if (Array.isArray(m.content)) {
+        for (const p of m.content) {
+          if (p.type === "text") {
+            parts.push({ text: p.text });
+          } else if (p.type === "image_url" && p.image_url?.url) {
+            const match = p.image_url.url.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+            if (match) {
+              parts.push({ inlineData: { mimeType: match[1], data: match[2] } });
+            }
+          }
+        }
+      }
+      return { role, parts };
+    });
+
+  const generationConfig: Record<string, unknown> = {
+    maxOutputTokens: Math.max(params.maxTokens ?? 2400, 3000),
+  };
+  if (typeof params.temperature === "number") {
+    generationConfig.temperature = params.temperature;
+  }
+  if (params.jsonMode) {
+    generationConfig.responseMimeType = "application/json";
+  }
+
+  const body: Record<string, unknown> = {
+    contents,
+    generationConfig,
+  };
+  if (systemText) {
+    body.systemInstruction = { parts: [{ text: systemText }] };
+  }
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+      params.geminiApiKey
+    )}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(90_000),
+    }
+  );
+
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`Gemini fallback error (${res.status}): ${text.slice(0, 250)}`);
+  }
+  const json = JSON.parse(text);
+  const outParts: any[] = json?.candidates?.[0]?.content?.parts || [];
+  const replyText = outParts
+    .filter((p) => typeof p?.text === "string" && !p?.thought)
+    .map((p) => p.text)
+    .join("");
+  if (!replyText.trim()) {
+    throw new Error("Gemini fallback returned an empty response.");
+  }
+  return {
+    choices: [{ message: { role: "assistant", content: replyText } }],
+  };
+}
+
 async function callOpenRouter(params: {
   apiKey: string;
   model: string;
@@ -150,6 +238,17 @@ async function callOpenRouter(params: {
           ...params,
           model: nextFallback,
           _triedModels: Array.from(tried),
+        });
+      }
+      // If all OpenRouter free models are rate-limited, fall back to direct Gemini 2.5 Flash if GEMINI_API_KEY is set
+      const geminiKey = process.env.GEMINI_API_KEY?.trim();
+      if (geminiKey) {
+        return callGeminiDirect({
+          geminiApiKey: geminiKey,
+          messages: params.messages,
+          temperature: params.temperature,
+          maxTokens: params.maxTokens,
+          jsonMode: params.jsonMode,
         });
       }
     }

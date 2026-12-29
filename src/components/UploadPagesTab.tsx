@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Upload, Trash2, ArrowRight, ImagePlus, User, Loader2, Check } from "lucide-react";
+import { Upload, Trash2, ArrowRight, Loader2, Check, Maximize2, X } from "lucide-react";
 import { BookProject, Chapter } from "@/lib/types";
 
 interface UploadPagesTabProps {
@@ -25,6 +25,7 @@ export default function UploadPagesTab({
   const [error, setError] = useState<string | null>(null);
   const [editingCaptions, setEditingCaptions] = useState<Record<string, string>>({});
   const [savedCaptionId, setSavedCaptionId] = useState<string | null>(null);
+  const [zoomedPage, setZoomedPage] = useState<{ url: string; title: string } | null>(null);
 
   async function uploadFiles(fileList: FileList | File[]) {
     const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
@@ -33,7 +34,7 @@ export default function UploadPagesTab({
       return;
     }
     if (files.length > 10) {
-      setError("Please upload up to 10 pages per batch.");
+      setError("Upload up to 10 pages per batch.");
       return;
     }
     setUploading(true);
@@ -89,8 +90,34 @@ export default function UploadPagesTab({
   }
 
   return (
-    <div className="space-y-6">
-      {/* Dropzone */}
+    <div className="space-y-8">
+      {/* Header Row */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="space-y-1">
+          <p className="font-mono text-[10.5px] uppercase tracking-[0.14em] text-[#8A8278]">
+            Step 01 · Source Material
+          </p>
+          <h2 className="font-serif text-2xl font-medium tracking-tight text-[#161412]">
+            Reference Pages
+          </h2>
+          <p className="text-xs text-[#6E665D]">
+            Upload illustrations and story spreads for <strong>{chapter.title}</strong> (up to 10
+            images per batch, 25MB each).
+          </p>
+        </div>
+
+        {chapter.referencePages.length > 0 && (
+          <button
+            onClick={onNextStep}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#161412] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#C84B28]"
+          >
+            Continue to Style &amp; Storyline
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        )}
+      </div>
+
+      {/* Architectural Dropzone */}
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -100,15 +127,13 @@ export default function UploadPagesTab({
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          if (e.dataTransfer.files?.length) {
-            uploadFiles(e.dataTransfer.files);
-          }
+          if (e.dataTransfer.files?.length) uploadFiles(e.dataTransfer.files);
         }}
         onClick={() => inputRef.current?.click()}
-        className={`cursor-pointer rounded-2xl border-2 border-dashed p-8 text-center transition ${
+        className={`group cursor-pointer rounded-xl border border-dashed px-6 py-9 text-center transition ${
           dragging
-            ? "border-[#D45530] bg-[#D45530]/6"
-            : "border-[#D8CCBA] bg-white hover:border-[#D45530]/60 hover:bg-[#FAF7F2]/60"
+            ? "border-[#C84B28] bg-[#C84B28]/5"
+            : "border-[#CFC7BB] bg-white hover:border-[#161412]/50 hover:bg-[#FAF9F6]"
         }`}
       >
         <input
@@ -121,55 +146,35 @@ export default function UploadPagesTab({
             if (e.target.files?.length) uploadFiles(e.target.files);
           }}
         />
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#D45530]/10 text-[#D45530] mb-3">
+        <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-[#E5E0D8] bg-[#FAF9F6] text-[#161412] mb-3 transition group-hover:border-[#161412]">
           {uploading ? (
-            <Loader2 className="h-6 w-6 animate-spin" />
+            <Loader2 className="h-4 w-4 animate-spin text-[#C84B28]" />
           ) : (
-            <Upload className="h-6 w-6" />
+            <Upload className="h-4 w-4" />
           )}
         </div>
-        <h3 className="font-serif text-lg font-semibold text-[#1E1A16]">
-          {uploading
-            ? "Uploading reference book pages..."
-            : `Upload reference pages for ${chapter.title}`}
-        </h3>
-        <p className="mt-1 text-xs text-[#6E6256]">
-          Drop up to 10 photos or scans of illustrations &amp; story pages (PNG, JPG, WebP — up to
-          25MB each). Uploaded as <span className="font-semibold text-[#1E1A16]">{memberName}</span>.
+        <p className="text-sm font-medium text-[#161412]">
+          {uploading ? "Uploading pages..." : "Drop book pages here, or click to browse"}
         </p>
-        <div className="mt-4">
-          <span className="inline-flex items-center gap-1.5 rounded-xl bg-[#1E1A16] px-4 py-2 text-xs font-semibold text-white">
-            <ImagePlus className="h-3.5 w-3.5" />
-            Choose Book Pages
-          </span>
-        </div>
+        <p className="mt-1 text-xs text-[#8A8278]">
+          PNG, JPG, WebP · Tagged as <span className="text-[#57514A] font-medium">{memberName}</span>
+        </p>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700">
           {error}
         </div>
       )}
 
-      {/* Uploaded Pages Grid */}
-      {chapter.referencePages.length > 0 ? (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h4 className="font-serif text-base font-semibold text-[#1E1A16]">
-                Reference Pages ({chapter.referencePages.length})
-              </h4>
-              <p className="text-xs text-[#7D7063]">
-                These pages anchor both the 1-to-1 Art Style Bible and chapter rhyme digitization.
-              </p>
-            </div>
-            <button
-              onClick={onNextStep}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#D45530] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#BA4624]"
-            >
-              Next: Decode Style &amp; Digitize Rhymes
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+      {/* Contact-Sheet Gallery */}
+      {chapter.referencePages.length > 0 && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#8A8278]">
+              Contact Sheet · {chapter.referencePages.length}{" "}
+              {chapter.referencePages.length === 1 ? "Page" : "Pages"}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -181,37 +186,54 @@ export default function UploadPagesTab({
               return (
                 <div
                   key={page.id}
-                  className="overflow-hidden rounded-2xl border border-[#E6DDD0] bg-white shadow-2xs flex flex-col"
+                  className="group overflow-hidden rounded-xl border border-[#E5E0D8] bg-white transition hover:border-[#D4CDC2] flex flex-col"
                 >
-                  <div className="relative aspect-[4/3] bg-[#F5EFE6] overflow-hidden">
+                  <div className="relative aspect-[4/3] bg-[#F2EFE9] overflow-hidden">
                     <img
                       src={page.url}
                       alt={page.originalName}
-                      className="h-full w-full object-contain"
+                      onClick={() =>
+                        setZoomedPage({
+                          url: page.url,
+                          title: `Page ${String(page.pageNumber).padStart(2, "0")} — ${page.originalName}`,
+                        })
+                      }
+                      className="h-full w-full cursor-zoom-in object-contain p-2 transition duration-300 group-hover:scale-[1.02]"
                     />
-                    <span className="absolute left-2.5 top-2.5 rounded-lg bg-[#1E1A16]/85 px-2.5 py-1 font-mono text-[11px] font-semibold text-white">
-                      Page {String(page.pageNumber).padStart(2, "0")}
+                    <span className="absolute left-2.5 top-2.5 rounded bg-[#161412]/85 px-2 py-0.5 font-mono text-[10px] font-medium text-white">
+                      {String(page.pageNumber).padStart(2, "0")}
                     </span>
-                    <button
-                      onClick={() => handleDeletePage(page.id)}
-                      className="absolute right-2.5 top-2.5 rounded-lg bg-white/90 p-1.5 text-[#7D7063] shadow-xs hover:bg-red-50 hover:text-red-600"
-                      title="Remove page"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <div className="absolute right-2.5 top-2.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition">
+                      <button
+                        onClick={() =>
+                          setZoomedPage({
+                            url: page.url,
+                            title: `Page ${String(page.pageNumber).padStart(2, "0")} — ${page.originalName}`,
+                          })
+                        }
+                        className="rounded-md bg-white/95 p-1.5 text-[#57514A] shadow-xs hover:text-[#161412]"
+                        title="Inspect page"
+                      >
+                        <Maximize2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDeletePage(page.id)}
+                        className="rounded-md bg-white/95 p-1.5 text-[#57514A] shadow-xs hover:bg-red-50 hover:text-red-600"
+                        title="Remove page"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
                   </div>
 
-                  <div className="p-3.5 space-y-2.5 flex-1 flex flex-col justify-between">
-                    <div className="space-y-1">
-                      <div className="truncate text-xs font-semibold text-[#1E1A16]">
+                  <div className="p-3 space-y-2 border-t border-[#F0ECE4]">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-medium text-[#161412]">
                         {page.originalName}
-                      </div>
-                      <div className="flex items-center gap-1.5 text-[11px] text-[#7D7063]">
-                        <User className="h-3 w-3 text-[#D45530]" />
-                        <span>{page.uploadedBy}</span>
-                        <span>·</span>
-                        <span>{(page.size / (1024 * 1024)).toFixed(2)} MB</span>
-                      </div>
+                      </span>
+                      <span className="shrink-0 font-mono text-[10px] text-[#8A8278]">
+                        {(page.size / (1024 * 1024)).toFixed(1)} MB
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-1.5">
@@ -229,11 +251,11 @@ export default function UploadPagesTab({
                             handleSaveCaption(page.id);
                           }
                         }}
-                        placeholder="Add page note (e.g. Opening spread)"
-                        className="w-full rounded-lg border border-[#E6DDD0] bg-[#FAF7F2]/60 px-2.5 py-1.5 text-xs text-[#1E1A16] placeholder:text-[#A39688] focus:border-[#D45530] focus:bg-white focus:outline-none"
+                        placeholder="Add spread note..."
+                        className="w-full rounded-md border border-transparent bg-[#FAF9F6] px-2 py-1 text-xs text-[#57514A] placeholder:text-[#A8A095] transition focus:border-[#E5E0D8] focus:bg-white focus:text-[#161412] focus:outline-none"
                       />
                       {savedCaptionId === page.id && (
-                        <Check className="h-4 w-4 shrink-0 text-[#2B6E52]" />
+                        <Check className="h-3.5 w-3.5 shrink-0 text-[#245E45]" />
                       )}
                     </div>
                   </div>
@@ -242,10 +264,33 @@ export default function UploadPagesTab({
             })}
           </div>
         </div>
-      ) : (
-        <div className="rounded-2xl border border-[#E6DDD0] bg-white/60 p-8 text-center text-xs text-[#7D7063]">
-          No reference pages uploaded for this chapter yet. Upload at least 1 illustration or story
-          page above to start.
+      )}
+
+      {/* Lightbox */}
+      {zoomedPage && (
+        <div
+          onClick={() => setZoomedPage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#161412]/80 p-6 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[90vh] max-w-5xl overflow-hidden rounded-xl bg-[#161412] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-white/10 px-4 py-3 text-white">
+              <span className="font-mono text-xs">{zoomedPage.title}</span>
+              <button
+                onClick={() => setZoomedPage(null)}
+                className="rounded-md p-1 text-white/70 hover:bg-white/10 hover:text-white"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <img
+              src={zoomedPage.url}
+              alt={zoomedPage.title}
+              className="max-h-[82vh] w-auto object-contain"
+            />
+          </div>
         </div>
       )}
     </div>
