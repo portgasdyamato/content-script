@@ -190,8 +190,9 @@ export const RECOMMENDED_GEMINI_IMAGE_MODELS = [
 
 export const RECOMMENDED_HF_IMAGE_MODELS = [
   { id: "black-forest-labs/FLUX.1-schnell", label: "FLUX.1 Schnell (Fast 2D Generation)" },
-  { id: "stabilityai/stable-diffusion-xl-base-1.0", label: "Stable Diffusion XL (2D Illustration Styles)" },
-  { id: "Qwen/Qwen-Image", label: "Qwen Image (Detailed Illustrations)" },
+  { id: "Qwen/Qwen-Image", label: "Qwen Image (Detailed 2D Illustrations & Text)" },
+  { id: "Tongyi-MAI/Z-Image-Turbo", label: "Z-Image Turbo (Fast & Economical)" },
+  { id: "stabilityai/stable-diffusion-3-medium-diffusers", label: "Stable Diffusion 3 Medium" },
 ];
 
 export const ASPECT_RATIOS = ["16:9", "4:3", "3:2", "1:1", "9:16", "2:3"];

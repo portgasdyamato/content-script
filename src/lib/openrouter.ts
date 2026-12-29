@@ -731,14 +731,71 @@ export async function generateFrameWithHuggingFace(params: {
 }): Promise<{ imageUrl: string; promptUsed: string }> {
   if (!params.apiKey) {
     throw new Error(
-      "Hugging Face token is not configured. Open Settings → Hugging Face (Free) and paste your token from huggingface.co/settings/tokens."
+      "Hugging Face token is not configured. Open Settings → Hugging Face and paste your token from huggingface.co/settings/tokens."
     );
   }
 
   const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
-  const endpoint = `https://router.huggingface.co/hf-inference/models/${params.model}`;
-
   const [w, h] = aspectToDimensions(params.aspectRatio);
+
+  // Discover live Inference Provider mapping (e.g. fal-ai or hf-inference) from HF Hub
+  let providerName = "hf-inference";
+  let providerId = params.model;
+  try {
+    const metaRes = await fetch(
+      `https://huggingface.co/api/models/${params.model}?expand[]=inferenceProviderMapping`,
+      { signal: AbortSignal.timeout(10_000) }
+    );
+    if (metaRes.ok) {
+      const meta = await metaRes.json();
+      const mapping = meta?.inferenceProviderMapping || {};
+      if (mapping["fal-ai"]?.status === "live" && mapping["fal-ai"]?.providerId) {
+        providerName = "fal-ai";
+        providerId = mapping["fal-ai"].providerId;
+      } else if (mapping["hf-inference"]?.status === "live" && mapping["hf-inference"]?.providerId) {
+        providerName = "hf-inference";
+        providerId = mapping["hf-inference"].providerId;
+      }
+    }
+  } catch {
+    // Fallback to hf-inference
+  }
+
+  if (providerName === "fal-ai") {
+    const endpoint = `https://router.huggingface.co/fal-ai/${providerId}`;
+    const response = await fetch(endpoint, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${params.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        prompt: fullPrompt,
+        image_size: { width: w, height: h },
+      }),
+      signal: AbortSignal.timeout(90_000),
+    });
+
+    const text = await response.text();
+    let json: any;
+    try {
+      json = JSON.parse(text);
+    } catch {
+      throw new Error(`Hugging Face (${providerName}) returned non-JSON (${response.status}): ${text.slice(0, 250)}`);
+    }
+    if (!response.ok) {
+      throw new Error(
+        `Hugging Face error (${response.status}): ${json?.error || json?.message || text.slice(0, 250)}`
+      );
+    }
+    const imgUrl = json?.images?.[0]?.url || json?.image?.url || json?.url;
+    if (!imgUrl) {
+      throw new Error(`Hugging Face (${params.model}) returned no image URL.`);
+    }
+    return { imageUrl: imgUrl, promptUsed: fullPrompt };
+  }
+
+  const endpoint = `https://router.huggingface.co/hf-inference/models/${providerId}`;
   const response = await fetch(endpoint, {
     method: "POST",
     headers: {
