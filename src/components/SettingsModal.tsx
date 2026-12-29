@@ -6,6 +6,7 @@ import {
   ASPECT_RATIOS,
   ImageProvider,
   PublicAppSettings,
+  RECOMMENDED_AI_HORDE_MODELS,
   RECOMMENDED_GEMINI_IMAGE_MODELS,
   RECOMMENDED_HF_IMAGE_MODELS,
   RECOMMENDED_IMAGE_MODELS,
@@ -29,6 +30,7 @@ export default function SettingsModal({
   const [apiKeyInput, setApiKeyInput] = useState("");
   const [geminiKeyInput, setGeminiKeyInput] = useState("");
   const [hfKeyInput, setHfKeyInput] = useState("");
+  const [aiHordeKeyInput, setAiHordeKeyInput] = useState("");
   const [imageProvider, setImageProvider] = useState<ImageProvider>(
     settings?.imageProvider || "openrouter"
   );
@@ -47,6 +49,9 @@ export default function SettingsModal({
   const [pollinationsModel, setPollinationsModel] = useState(
     settings?.pollinationsModel || RECOMMENDED_POLLINATIONS_MODELS[0].id
   );
+  const [aiHordeModel, setAiHordeModel] = useState(
+    settings?.aiHordeModel || RECOMMENDED_AI_HORDE_MODELS[0].id
+  );
   const [aspectRatio, setAspectRatio] = useState(settings?.defaultAspectRatio || "16:9");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +65,7 @@ export default function SettingsModal({
       setGeminiImageModel(settings.geminiImageModel || RECOMMENDED_GEMINI_IMAGE_MODELS[0].id);
       setHfImageModel(settings.hfImageModel || RECOMMENDED_HF_IMAGE_MODELS[0].id);
       setPollinationsModel(settings.pollinationsModel || RECOMMENDED_POLLINATIONS_MODELS[0].id);
+      setAiHordeModel(settings.aiHordeModel || RECOMMENDED_AI_HORDE_MODELS[0].id);
       setAspectRatio(settings.defaultAspectRatio);
     }
   }, [settings, open]);
@@ -80,11 +86,13 @@ export default function SettingsModal({
         geminiImageModel: geminiImageModel.trim(),
         hfImageModel: hfImageModel.trim(),
         pollinationsModel: pollinationsModel.trim(),
+        aiHordeModel: aiHordeModel.trim(),
         defaultAspectRatio: aspectRatio,
       };
       if (apiKeyInput.trim()) payload.openRouterApiKey = apiKeyInput.trim();
       if (geminiKeyInput.trim()) payload.geminiApiKey = geminiKeyInput.trim();
       if (hfKeyInput.trim()) payload.huggingFaceApiKey = hfKeyInput.trim();
+      if (aiHordeKeyInput.trim()) payload.aiHordeApiKey = aiHordeKeyInput.trim();
 
       const res = await fetch("/api/settings", {
         method: "POST",
@@ -98,6 +106,7 @@ export default function SettingsModal({
       setApiKeyInput("");
       setGeminiKeyInput("");
       setHfKeyInput("");
+      setAiHordeKeyInput("");
       setSavedToast(true);
       setTimeout(() => {
         setSavedToast(false);
@@ -204,9 +213,10 @@ export default function SettingsModal({
                 <ImageIcon className="h-4 w-4 text-[#2B6E52]" />
                 Step 04 Frame Image Generation Provider
               </label>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {[
-                  { id: "pollinations" as ImageProvider, label: "Free FLUX", sub: "No Card · No Key" },
+                  { id: "pollinations" as ImageProvider, label: "Free FLUX", sub: "Fast · No Card" },
+                  { id: "aihorde" as ImageProvider, label: "AI Horde", sub: "Free Open-Source" },
                   { id: "gemini" as ImageProvider, label: "Google AI Studio", sub: "1-to-1 Ref Lock" },
                   { id: "huggingface" as ImageProvider, label: "Hugging Face", sub: "FLUX / Qwen" },
                   { id: "openrouter" as ImageProvider, label: "OpenRouter", sub: "FLUX 3.1 / Recraft" },
@@ -250,6 +260,71 @@ export default function SettingsModal({
                       {m.label}
                     </button>
                   ))}
+                </div>
+              </div>
+            )}
+
+            {imageProvider === "aihorde" && (
+              <div className="space-y-3 pt-1">
+                <div className="rounded-lg border border-[#2B6E52]/25 bg-[#2B6E52]/8 px-3 py-2 text-xs text-[#1F543D]">
+                  <strong>100% Free Open-Source Community GPUs (No Card).</strong> Works
+                  anonymously right away, or paste a free{" "}
+                  <a
+                    href="https://aihorde.net/register"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="underline font-semibold"
+                  >
+                    aihorde.net/register
+                  </a>{" "}
+                  key for faster queue priority.
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-xs font-semibold text-[#1E1A16]">
+                      Optional AI Horde Key (leave blank for anonymous)
+                    </label>
+                    {settings?.hasAiHordeKey && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#2B6E52]/10 px-2 py-0.5 text-[11px] font-medium text-[#2B6E52]">
+                        <CheckCircle2 className="h-3 w-3" />
+                        Saved ({settings.maskedAiHordeKey})
+                      </span>
+                    )}
+                  </div>
+                  <input
+                    type="password"
+                    value={aiHordeKeyInput}
+                    onChange={(e) => setAiHordeKeyInput(e.target.value)}
+                    placeholder="Optional free AI Horde API key (blank = anonymous 0000000000)"
+                    className="w-full rounded-xl border border-[#DDD2C2] bg-[#FAF7F2]/60 px-3.5 py-2 text-xs font-mono text-[#1E1A16] focus:border-[#2B6E52] focus:bg-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-[#4A4036] block mb-1">
+                    Open-Source Model (FLUX.1 Schnell / Z-Image Turbo / Qwen Image / AlbedoBase XL)
+                  </label>
+                  <input
+                    type="text"
+                    value={aiHordeModel}
+                    onChange={(e) => setAiHordeModel(e.target.value)}
+                    className="w-full rounded-xl border border-[#DDD2C2] bg-[#FAF7F2]/60 px-3 py-1.5 text-xs font-mono text-[#1E1A16] focus:border-[#2B6E52] focus:bg-white focus:outline-none"
+                  />
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {RECOMMENDED_AI_HORDE_MODELS.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setAiHordeModel(m.id)}
+                        className={`rounded-lg border px-2 py-1 text-[11px] transition ${
+                          aiHordeModel === m.id
+                            ? "border-[#2B6E52] bg-[#2B6E52]/10 font-semibold text-[#1F543D]"
+                            : "border-[#E6DDD0] bg-white text-[#5D5247]"
+                        }`}
+                      >
+                        {m.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}

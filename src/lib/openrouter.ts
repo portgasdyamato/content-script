@@ -887,6 +887,114 @@ export async function generateFrameWithPollinations(params: {
   };
 }
 
+export async function generateFrameWithAiHorde(params: {
+  apiKey: string;
+  model: string;
+  frame: FrameBeat;
+  styleBible: StyleBible | null;
+  aspectRatio: string;
+}): Promise<{ imageUrl: string; promptUsed: string }> {
+  const fullPrompt = buildFullFrameGenerationPrompt(params.frame, params.styleBible);
+  const resolvedFrame = params.frame.framePromptTemplate.replace(
+    /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g,
+    (full, key: string) => params.frame.placeholders?.[key]?.trim() || full
+  );
+
+  const positiveParts: string[] = [];
+  if (params.styleBible?.artMedium) {
+    positiveParts.push(`Children's picture book illustration in ${params.styleBible.artMedium}.`);
+  } else {
+    positiveParts.push("Hand-painted 2D children's picture book illustration.");
+  }
+  if (params.styleBible?.styleLockPrompt) {
+    positiveParts.push(params.styleBible.styleLockPrompt.slice(0, 300));
+  }
+  positiveParts.push(resolvedFrame);
+
+  const negative =
+    params.styleBible?.negativeConstraints ||
+    "text, watermark, signature, 3D CGI, photorealistic, blurry, low quality";
+  const hordePrompt = `${positiveParts.join(" ").replace(/\s+/g, " ").trim()} ### ${negative}`;
+
+  // AI Horde anonymous tier works cleanly up to 768x512 (multiples of 64)
+  const [rawW, rawH] = aspectToDimensions(params.aspectRatio);
+  const scale = Math.min(1, 768 / Math.max(rawW, rawH));
+  const width = Math.max(512, Math.round((rawW * scale) / 64) * 64);
+  const height = Math.max(512, Math.round((rawH * scale) / 64) * 64);
+  const isTurboOrSchnell = /schnell|turbo/i.test(params.model);
+  const steps = isTurboOrSchnell ? 8 : 20;
+
+  const key = params.apiKey?.trim() || "0000000000";
+  const headers = {
+    apikey: key,
+    "Client-Agent": "Storyframe:1.0:local",
+    "Content-Type": "application/json",
+  };
+
+  const submitRes = await fetch("https://aihorde.net/api/v2/generate/async", {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      prompt: hordePrompt,
+      models: [params.model || "AlbedoBase XL (SDXL)"],
+      params: {
+        width,
+        height,
+        steps,
+        n: 1,
+      },
+      nsfw: false,
+      censor_nsfw: true,
+      r2: true,
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+
+  const submitJson = await submitRes.json().catch(() => ({}));
+  if (!submitRes.ok || !submitJson.id) {
+    throw new Error(
+      `AI Horde error (${submitRes.status}): ${submitJson.message || JSON.stringify(submitJson).slice(0, 200)}`
+    );
+  }
+
+  const jobId: string = submitJson.id;
+  const maxPolls = 45; // up to ~135s
+  for (let i = 0; i < maxPolls; i++) {
+    await new Promise((r) => setTimeout(r, 3000));
+    const checkRes = await fetch(`https://aihorde.net/api/v2/generate/check/${jobId}`, {
+      headers: { "Client-Agent": "Storyframe:1.0:local" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!checkRes.ok) continue;
+    const check = await checkRes.json();
+    if (check.faulted || !check.is_possible) {
+      throw new Error(
+        `AI Horde could not fulfill "${params.model}" right now (no worker available). Try another model or Free FLUX.`
+      );
+    }
+    if (check.done) break;
+  }
+
+  const statusRes = await fetch(`https://aihorde.net/api/v2/generate/status/${jobId}`, {
+    headers: { "Client-Agent": "Storyframe:1.0:local" },
+    signal: AbortSignal.timeout(15_000),
+  });
+  const statusJson = await statusRes.json().catch(() => ({}));
+  const gen = statusJson?.generations?.[0];
+  if (!gen?.img) {
+    throw new Error(
+      `AI Horde job timed out in queue (ETA was long on anonymous tier). Tip: get a free key at aihorde.net/register for priority, or switch back to Free FLUX.`
+    );
+  }
+
+  const imageUrl =
+    gen.img.startsWith("http://") || gen.img.startsWith("https://")
+      ? gen.img
+      : `data:image/webp;base64,${gen.img}`;
+
+  return { imageUrl, promptUsed: fullPrompt };
+}
+
 function aspectToDimensions(ratio: string): [number, number] {
   switch (ratio) {
     case "16:9":

@@ -124,18 +124,20 @@ export interface BookProject {
   updatedAt: string;
 }
 
-export type ImageProvider = "pollinations" | "openrouter" | "gemini" | "huggingface";
+export type ImageProvider = "pollinations" | "aihorde" | "openrouter" | "gemini" | "huggingface";
 
 export interface AppSettings {
   openRouterApiKey: string;
   geminiApiKey: string;
   huggingFaceApiKey: string;
+  aiHordeApiKey: string;
   imageProvider: ImageProvider;
   visionModel: string;
   imageModel: string;
   geminiImageModel: string;
   hfImageModel: string;
   pollinationsModel: string;
+  aiHordeModel: string;
   defaultAspectRatio: string;
 }
 
@@ -147,12 +149,15 @@ export interface PublicAppSettings {
   maskedGeminiKey: string;
   hasHfKey: boolean;
   maskedHfKey: string;
+  hasAiHordeKey: boolean;
+  maskedAiHordeKey: string;
   imageProvider: ImageProvider;
   visionModel: string;
   imageModel: string;
   geminiImageModel: string;
   hfImageModel: string;
   pollinationsModel: string;
+  aiHordeModel: string;
   defaultAspectRatio: string;
 }
 
@@ -165,6 +170,7 @@ export const DEFAULT_IMAGE_MODEL = "google/gemini-3.1-flash-lite-image";
 export const DEFAULT_GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image";
 export const DEFAULT_HF_IMAGE_MODEL = "black-forest-labs/FLUX.1-schnell";
 export const DEFAULT_POLLINATIONS_MODEL = "flux";
+export const DEFAULT_AI_HORDE_MODEL = "AlbedoBase XL (SDXL)";
 export const DEFAULT_ASPECT_RATIO = "16:9";
 
 export const RECOMMENDED_VISION_MODELS = [
@@ -201,6 +207,15 @@ export const RECOMMENDED_HF_IMAGE_MODELS = [
 export const RECOMMENDED_POLLINATIONS_MODELS = [
   { id: "flux", label: "FLUX (High-Quality 2D Storybook — Free, No Card)" },
   { id: "turbo", label: "Turbo (Ultra-Fast Generation — Free, No Card)" },
+];
+
+export const RECOMMENDED_AI_HORDE_MODELS = [
+  { id: "AlbedoBase XL (SDXL)", label: "AlbedoBase XL (Clean 2D Storybook)" },
+  { id: "Flux.1-Schnell fp8 (Compact)", label: "FLUX.1 Schnell (Open-Source FLUX)" },
+  { id: "Z-Image-Turbo", label: "Z-Image Turbo (Fast Open-Source)" },
+  { id: "Qwen-Image_fp8", label: "Qwen Image (Detailed 2D & Text)" },
+  { id: "Anima-Turbo-v1.1", label: "Anima Turbo (2D Illustration)" },
+  { id: "Dreamshaper", label: "Dreamshaper (Painterly Storybook)" },
 ];
 
 export const ASPECT_RATIOS = ["16:9", "4:3", "3:2", "1:1", "9:16", "2:3"];

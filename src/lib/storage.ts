@@ -5,6 +5,7 @@ import {
   AppSettings,
   BookProject,
   DatabaseSchema,
+  DEFAULT_AI_HORDE_MODEL,
   DEFAULT_ASPECT_RATIO,
   DEFAULT_GEMINI_IMAGE_MODEL,
   DEFAULT_HF_IMAGE_MODEL,
@@ -83,6 +84,7 @@ function maskKey(key: string): string {
 function normalizeProvider(val: unknown): ImageProvider {
   if (
     val === "pollinations" ||
+    val === "aihorde" ||
     val === "gemini" ||
     val === "huggingface" ||
     val === "openrouter"
@@ -97,6 +99,7 @@ export async function readSettings(): Promise<AppSettings> {
   const envKey = process.env.OPENROUTER_API_KEY?.trim() || "";
   const envGemini = process.env.GEMINI_API_KEY?.trim() || "";
   const envHf = process.env.HF_TOKEN?.trim() || process.env.HUGGINGFACE_API_KEY?.trim() || "";
+  const envHorde = process.env.AI_HORDE_API_KEY?.trim() || "";
   try {
     const raw = await fs.readFile(SETTINGS_PATH, "utf8");
     const parsed = JSON.parse(raw) as Partial<AppSettings>;
@@ -106,12 +109,14 @@ export async function readSettings(): Promise<AppSettings> {
       openRouterApiKey: parsed.openRouterApiKey?.trim() || envKey,
       geminiApiKey: parsed.geminiApiKey?.trim() || envGemini,
       huggingFaceApiKey: parsed.huggingFaceApiKey?.trim() || envHf,
+      aiHordeApiKey: parsed.aiHordeApiKey?.trim() || envHorde,
       imageProvider: normalizeProvider(parsed.imageProvider),
       visionModel: RETIRED_VISION_MODELS.has(rawVision) ? DEFAULT_VISION_MODEL : rawVision,
       imageModel: RETIRED_IMAGE_MODELS.has(rawImage) ? DEFAULT_IMAGE_MODEL : rawImage,
       geminiImageModel: parsed.geminiImageModel?.trim() || DEFAULT_GEMINI_IMAGE_MODEL,
       hfImageModel: parsed.hfImageModel?.trim() || DEFAULT_HF_IMAGE_MODEL,
       pollinationsModel: parsed.pollinationsModel?.trim() || DEFAULT_POLLINATIONS_MODEL,
+      aiHordeModel: parsed.aiHordeModel?.trim() || DEFAULT_AI_HORDE_MODEL,
       defaultAspectRatio: parsed.defaultAspectRatio?.trim() || DEFAULT_ASPECT_RATIO,
     };
   } catch {
@@ -119,12 +124,14 @@ export async function readSettings(): Promise<AppSettings> {
       openRouterApiKey: envKey,
       geminiApiKey: envGemini,
       huggingFaceApiKey: envHf,
+      aiHordeApiKey: envHorde,
       imageProvider: "pollinations",
       visionModel: DEFAULT_VISION_MODEL,
       imageModel: DEFAULT_IMAGE_MODEL,
       geminiImageModel: DEFAULT_GEMINI_IMAGE_MODEL,
       hfImageModel: DEFAULT_HF_IMAGE_MODEL,
       pollinationsModel: DEFAULT_POLLINATIONS_MODEL,
+      aiHordeModel: DEFAULT_AI_HORDE_MODEL,
       defaultAspectRatio: DEFAULT_ASPECT_RATIO,
     };
   }
@@ -143,6 +150,8 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<Publi
       partial.huggingFaceApiKey !== undefined
         ? partial.huggingFaceApiKey.trim()
         : current.huggingFaceApiKey,
+    aiHordeApiKey:
+      partial.aiHordeApiKey !== undefined ? partial.aiHordeApiKey.trim() : current.aiHordeApiKey,
     imageProvider:
       partial.imageProvider !== undefined
         ? normalizeProvider(partial.imageProvider)
@@ -152,6 +161,7 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<Publi
     geminiImageModel: partial.geminiImageModel?.trim() || current.geminiImageModel,
     hfImageModel: partial.hfImageModel?.trim() || current.hfImageModel,
     pollinationsModel: partial.pollinationsModel?.trim() || current.pollinationsModel,
+    aiHordeModel: partial.aiHordeModel?.trim() || current.aiHordeModel,
     defaultAspectRatio: partial.defaultAspectRatio?.trim() || current.defaultAspectRatio,
   };
   await atomicWriteJson(SETTINGS_PATH, next);
@@ -169,12 +179,15 @@ export function toPublicSettings(settings: AppSettings): PublicAppSettings {
     maskedGeminiKey: maskKey(settings.geminiApiKey),
     hasHfKey: Boolean(settings.huggingFaceApiKey),
     maskedHfKey: maskKey(settings.huggingFaceApiKey),
+    hasAiHordeKey: Boolean(settings.aiHordeApiKey),
+    maskedAiHordeKey: maskKey(settings.aiHordeApiKey),
     imageProvider: settings.imageProvider,
     visionModel: settings.visionModel,
     imageModel: settings.imageModel,
     geminiImageModel: settings.geminiImageModel,
     hfImageModel: settings.hfImageModel,
     pollinationsModel: settings.pollinationsModel,
+    aiHordeModel: settings.aiHordeModel,
     defaultAspectRatio: settings.defaultAspectRatio,
   };
 }

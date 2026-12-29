@@ -356,6 +356,8 @@ export default function StudioClient({
                   imageModel={
                     settings.imageProvider === "pollinations"
                       ? `Free FLUX (No Card) · ${settings.pollinationsModel}`
+                      : settings.imageProvider === "aihorde"
+                      ? `AI Horde (Open-Source) · ${settings.aiHordeModel}`
                       : settings.imageProvider === "gemini"
                       ? `Google AI Studio · ${settings.geminiImageModel}`
                       : settings.imageProvider === "huggingface"

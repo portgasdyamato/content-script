@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getProject, mutateDb, readSettings, saveGeneratedImage } from "@/lib/storage";
 import {
+  generateFrameWithAiHorde,
   generateFrameWithGemini,
   generateFrameWithHuggingFace,
   generateFrameWithPollinations,
@@ -52,6 +53,15 @@ export async function POST(
       usedModelLabel = `free:${settings.pollinationsModel}`;
       generated = await generateFrameWithPollinations({
         model: settings.pollinationsModel,
+        frame,
+        styleBible: project.styleBible,
+        aspectRatio,
+      });
+    } else if (settings.imageProvider === "aihorde") {
+      usedModelLabel = `aihorde:${settings.aiHordeModel}`;
+      generated = await generateFrameWithAiHorde({
+        apiKey: settings.aiHordeApiKey,
+        model: settings.aiHordeModel,
         frame,
         styleBible: project.styleBible,
         aspectRatio,
