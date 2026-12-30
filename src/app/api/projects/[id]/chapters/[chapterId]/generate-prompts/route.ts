@@ -40,6 +40,7 @@ export async function POST(
       chapter,
       beatCount,
       aspectRatio,
+      promptTuning: settings.promptTuning,
     });
 
     const updated = await mutateDb((db) => {

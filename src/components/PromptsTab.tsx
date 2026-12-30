@@ -17,6 +17,7 @@ import {
   X,
   ChevronsDownUp,
   ChevronsUpDown,
+  Sliders,
 } from "lucide-react";
 import { ASPECT_RATIOS, BookProject, Chapter, FrameBeat } from "@/lib/types";
 import {
@@ -31,6 +32,7 @@ interface PromptsTabProps {
   defaultAspectRatio: string;
   onProjectUpdated: (project: BookProject) => void;
   onOpenSettings: () => void;
+  onOpenTuning: () => void;
 }
 
 type PromptField = "frame" | "scene";
@@ -56,6 +58,7 @@ export default function PromptsTab({
   defaultAspectRatio,
   onProjectUpdated,
   onOpenSettings,
+  onOpenTuning,
 }: PromptsTabProps) {
   const [framesDraft, setFramesDraft] = useState<FrameBeat[]>(chapter.frames);
   const [beatCount, setBeatCount] = useState<number>(0);
@@ -314,6 +317,16 @@ export default function PromptsTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={onOpenTuning}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-sky-400/12 px-3.5 py-2 text-xs font-medium text-sky-400 transition hover:bg-sky-400/20"
+            title="Customize AI fine-tuning rules for generating prompts"
+          >
+            <Sliders className="h-3.5 w-3.5" />
+            Tune AI
+          </button>
+
           <button
             onClick={handleGeneratePrompts}
             disabled={generating}

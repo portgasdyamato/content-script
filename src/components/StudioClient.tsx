@@ -12,7 +12,7 @@ import {
   Check,
 } from "lucide-react";
 import { BookProject, PublicAppSettings } from "@/lib/types";
-import SettingsModal from "./SettingsModal";
+import SettingsModal, { SettingsTab } from "./SettingsModal";
 import UploadPagesTab from "./UploadPagesTab";
 import StyleAndStoryTab from "./StyleAndStoryTab";
 import PromptsTab from "./PromptsTab";
@@ -39,6 +39,7 @@ export default function StudioClient({
   const [activeStep, setActiveStep] = useState<StudioStep>("upload");
   const [chatOpen, setChatOpen] = useState<boolean>(true);
   const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("api");
   const [memberName, setMemberName] = useState<string>("Creative Director");
   const [addingChapter, setAddingChapter] = useState<boolean>(false);
   const [newChapterTitle, setNewChapterTitle] = useState<string>("");
@@ -218,7 +219,10 @@ export default function StudioClient({
           </a>
 
           <button
-            onClick={() => setSettingsOpen(true)}
+            onClick={() => {
+              setSettingsTab("api");
+              setSettingsOpen(true);
+            }}
             className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.06] bg-white/[0.035] px-2.5 py-1.5 text-xs font-medium text-[#E4E4E7] transition hover:border-white/[0.14] hover:bg-white/[0.06]"
             title="Studio Settings"
           >
@@ -313,7 +317,14 @@ export default function StudioClient({
                   chapter={activeChapter}
                   defaultAspectRatio={settings.defaultAspectRatio}
                   onProjectUpdated={setProject}
-                  onOpenSettings={() => setSettingsOpen(true)}
+                  onOpenSettings={() => {
+                    setSettingsTab("api");
+                    setSettingsOpen(true);
+                  }}
+                  onOpenTuning={() => {
+                    setSettingsTab("tuning");
+                    setSettingsOpen(true);
+                  }}
                 />
               )}
             </div>
@@ -336,6 +347,7 @@ export default function StudioClient({
 
       <SettingsModal
         open={settingsOpen}
+        initialTab={settingsTab}
         onClose={() => setSettingsOpen(false)}
         settings={settings}
         onSaved={setSettings}

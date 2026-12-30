@@ -19,6 +19,10 @@ export async function POST(request: Request) {
       visionModel: typeof body.visionModel === "string" ? body.visionModel : undefined,
       defaultAspectRatio:
         typeof body.defaultAspectRatio === "string" ? body.defaultAspectRatio : undefined,
+      promptTuning:
+        body.promptTuning && typeof body.promptTuning === "object"
+          ? body.promptTuning
+          : undefined,
     });
     return NextResponse.json(updated);
   } catch (err: any) {

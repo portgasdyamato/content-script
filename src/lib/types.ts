@@ -135,10 +135,22 @@ export interface BookProject {
   updatedAt: string;
 }
 
+export type PromptDetailLevel = "concise" | "balanced" | "rich";
+
+export interface PromptTuningConfig {
+  backgroundStyle: string;
+  characterStyle: string;
+  customInstructions: string;
+  bannedWords: string;
+  temperature: number;
+  detailLevel: PromptDetailLevel;
+}
+
 export interface AppSettings {
   openRouterApiKey: string;
   visionModel: string;
   defaultAspectRatio: string;
+  promptTuning: PromptTuningConfig;
 }
 
 export interface PublicAppSettings {
@@ -147,6 +159,7 @@ export interface PublicAppSettings {
   envKeyActive: boolean;
   visionModel: string;
   defaultAspectRatio: string;
+  promptTuning: PromptTuningConfig;
 }
 
 export interface DatabaseSchema {
@@ -155,6 +168,19 @@ export interface DatabaseSchema {
 
 export const DEFAULT_VISION_MODEL = "google/gemma-4-26b-a4b-it:free";
 export const DEFAULT_ASPECT_RATIO = "16:9";
+
+export const DEFAULT_PROMPT_TUNING: PromptTuningConfig = {
+  backgroundStyle:
+    "Soft, airy hand-painted watercolor washes on subtle cold-press paper texture — pale pastel skies, misty wet-on-wet distant trees with feathered edges, rolling sage and meadow-green hills with delicate pigment blooms, loose organic wildflowers, and diffused warm daylight.",
+  characterStyle:
+    "Clean, polished 2D digital animation characters (NOT watercolor — no bleeding paint edges on characters): smooth matte soft-airbrush shading, crisp clean silhouettes with delicate muted brown outlines, appealing children's animation proportions (~1:3 head-to-body ratio), large expressive dark eyes with bright white catchlights, soft rosy cheeks, finely textured layered hair strands, and crisp clean clothing folds.",
+  customInstructions:
+    "Always write prompts for a full-bleed widescreen 2D animation video frame landscape. Keep camera motion gentle and child-friendly. Include smooth cinematic transitions directly at the end of each Scene prompt.",
+  bannedWords:
+    "picture book, storybook, book page, page turn, page-turn, spread, text, captions, subtitles, letters, speech bubbles, watermarks, 3D CGI",
+  temperature: 0.4,
+  detailLevel: "balanced",
+};
 
 export const RECOMMENDED_VISION_MODELS = [
   { id: "google/gemma-4-26b-a4b-it:free", label: "Gemma 4 26B Vision (Free — Fast & Reliable)" },

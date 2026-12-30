@@ -8,7 +8,9 @@ import {
   BookProject,
   DatabaseSchema,
   DEFAULT_ASPECT_RATIO,
+  DEFAULT_PROMPT_TUNING,
   DEFAULT_VISION_MODEL,
+  PromptTuningConfig,
   PublicAppSettings,
 } from "./types";
 
@@ -142,6 +144,41 @@ function maskKey(key: string): string {
   return key.length > 10 ? `${key.slice(0, 6)}...${key.slice(-4)}` : "••••••";
 }
 
+function normalizePromptTuning(
+  raw?: Partial<PromptTuningConfig> | null
+): PromptTuningConfig {
+  const temp = Number(raw?.temperature);
+  const detail =
+    raw?.detailLevel === "concise" ||
+    raw?.detailLevel === "balanced" ||
+    raw?.detailLevel === "rich"
+      ? raw.detailLevel
+      : DEFAULT_PROMPT_TUNING.detailLevel;
+
+  return {
+    backgroundStyle:
+      typeof raw?.backgroundStyle === "string" && raw.backgroundStyle.trim()
+        ? raw.backgroundStyle.trim()
+        : DEFAULT_PROMPT_TUNING.backgroundStyle,
+    characterStyle:
+      typeof raw?.characterStyle === "string" && raw.characterStyle.trim()
+        ? raw.characterStyle.trim()
+        : DEFAULT_PROMPT_TUNING.characterStyle,
+    customInstructions:
+      typeof raw?.customInstructions === "string"
+        ? raw.customInstructions.trim()
+        : DEFAULT_PROMPT_TUNING.customInstructions,
+    bannedWords:
+      typeof raw?.bannedWords === "string" && raw.bannedWords.trim()
+        ? raw.bannedWords.trim()
+        : DEFAULT_PROMPT_TUNING.bannedWords,
+    temperature: Number.isFinite(temp)
+      ? Math.min(1, Math.max(0.05, temp))
+      : DEFAULT_PROMPT_TUNING.temperature,
+    detailLevel: detail,
+  };
+}
+
 export async function readSettings(): Promise<AppSettings> {
   const envKey = process.env.OPENROUTER_API_KEY?.trim() || "";
 
@@ -166,6 +203,7 @@ export async function readSettings(): Promise<AppSettings> {
     openRouterApiKey: parsed?.openRouterApiKey?.trim() || envKey,
     visionModel: RETIRED_VISION_MODELS.has(rawVision) ? DEFAULT_VISION_MODEL : rawVision,
     defaultAspectRatio: parsed?.defaultAspectRatio?.trim() || DEFAULT_ASPECT_RATIO,
+    promptTuning: normalizePromptTuning(parsed?.promptTuning),
   };
 }
 
@@ -178,6 +216,9 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<Publi
         : current.openRouterApiKey,
     visionModel: partial.visionModel?.trim() || current.visionModel,
     defaultAspectRatio: partial.defaultAspectRatio?.trim() || current.defaultAspectRatio,
+    promptTuning: partial.promptTuning
+      ? normalizePromptTuning({ ...current.promptTuning, ...partial.promptTuning })
+      : current.promptTuning,
   };
   if (USE_BLOB) {
     await writeVersionedBlobJson(BLOB_SETTINGS_PREFIX, next);
@@ -196,6 +237,7 @@ export function toPublicSettings(settings: AppSettings): PublicAppSettings {
     envKeyActive: Boolean(envKey && !settings.openRouterApiKey),
     visionModel: settings.visionModel,
     defaultAspectRatio: settings.defaultAspectRatio,
+    promptTuning: settings.promptTuning,
   };
 }
 

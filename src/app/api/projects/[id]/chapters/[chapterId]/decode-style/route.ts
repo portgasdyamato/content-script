@@ -34,6 +34,7 @@ export async function POST(
       pages: chapter.referencePages,
       bookTitle: project.title,
       decodedBy,
+      promptTuning: settings.promptTuning,
     });
 
     const updated = await mutateDb((db) => {

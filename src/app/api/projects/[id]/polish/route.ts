@@ -34,6 +34,7 @@ export async function POST(
       fullPrompt,
       fieldType,
       instruction,
+      promptTuning: settings.promptTuning,
     });
 
     return NextResponse.json({ replacement });

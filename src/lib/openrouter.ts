@@ -3,8 +3,10 @@ import {
   BookProject,
   Chapter,
   ChatMessage,
+  DEFAULT_PROMPT_TUNING,
   DigitizedContent,
   FrameBeat,
+  PromptTuningConfig,
   ReferencePage,
   StoryScene,
   StyleBible,
@@ -317,17 +319,20 @@ export async function decodeStyleFromPages(params: {
   pages: ReferencePage[];
   bookTitle: string;
   decodedBy: string;
+  promptTuning?: PromptTuningConfig;
 }): Promise<StyleBible> {
   const imageParts = await buildPageImageParts(params.pages, 2);
+  const tuning = params.promptTuning || DEFAULT_PROMPT_TUNING;
 
   const systemPrompt = `You are a master 2D animation art director and visual style decoder.
 Analyze the uploaded reference illustrations and produce an Art Style Bible tailored to our MANDATORY HYBRID 2D ANIMATION VISUAL STYLE:
-- BACKGROUNDS / ENVIRONMENTS MUST ALWAYS BE: ${MASTER_HYBRID_VISUAL_STYLE.backgroundStyle}
-- CHARACTERS MUST ALWAYS BE (NOT watercolor): ${MASTER_HYBRID_VISUAL_STYLE.characterStyle}
+- BACKGROUNDS / ENVIRONMENTS MUST ALWAYS BE: ${tuning.backgroundStyle}
+- CHARACTERS MUST ALWAYS BE (NOT watercolor): ${tuning.characterStyle}
 - INTEGRATION: ${MASTER_HYBRID_VISUAL_STYLE.integrationRule}
+- BANNED WORDS / CONSTRAINTS: ${tuning.bannedWords}
+${tuning.customInstructions ? `- CUSTOM DIRECTOR INSTRUCTIONS: ${tuning.customInstructions}` : ""}
 
-IMPORTANT: The final output is a widescreen 2D animation video — NEVER use the words "picture book", "book page", "page turn", or "storybook page".
-Extract the specific character designs, outfits, and color palette from the uploaded pages, while enforcing the hybrid watercolor-background + clean 2D digital-character visual style!
+Extract the specific character designs, outfits, and color palette from the uploaded pages, while enforcing the hybrid visual style above!
 Return ONLY valid JSON matching this exact schema:
 {
   "artMedium": "Exact 2D illustration/animation medium (e.g. hand-painted 2D watercolor animation with soft sepia ink outlines)",
@@ -510,9 +515,18 @@ export async function generateChapterPrompts(params: {
   chapter: Chapter;
   beatCount?: number;
   aspectRatio: string;
+  promptTuning?: PromptTuningConfig;
 }): Promise<FrameBeat[]> {
+  const tuning = params.promptTuning || DEFAULT_PROMPT_TUNING;
   const needsImages = !params.chapter.digitizedContent;
   const imageParts = needsImages ? await buildPageImageParts(params.chapter.referencePages, 2) : [];
+
+  const detailDirective =
+    tuning.detailLevel === "concise"
+      ? "Keep each prompt crisp and concise (2 tight sentences)."
+      : tuning.detailLevel === "rich"
+      ? "Write rich, cinematic, highly detailed prompts (4-5 vivid sentences each)."
+      : "Write balanced, production-ready prompts (2-4 vivid sentences each).";
 
   const styleContext = params.project.styleBible
     ? JSON.stringify(params.project.styleBible, null, 2)
@@ -533,26 +547,27 @@ export async function generateChapterPrompts(params: {
   const systemPrompt = `You are a senior 2D animation director and AI video prompt engineer turning stories into widescreen animated videos.
 
 MANDATORY HYBRID VISUAL STYLE (MUST APPLY TO EVERY SINGLE FRAME AND SCENE PROMPT):
-- BACKGROUND / ENVIRONMENT: ${MASTER_HYBRID_VISUAL_STYLE.backgroundStyle}
-- CHARACTERS (NEVER watercolor): ${MASTER_HYBRID_VISUAL_STYLE.characterStyle}
+- BACKGROUND / ENVIRONMENT: ${tuning.backgroundStyle}
+- CHARACTERS (NEVER watercolor): ${tuning.characterStyle}
 - INTEGRATION: ${MASTER_HYBRID_VISUAL_STYLE.integrationRule}
+${tuning.customInstructions ? `- CUSTOM DIRECTOR FINE-TUNING: ${tuning.customInstructions}` : ""}
 
 STRICT RULES (MUST FOLLOW IN EVERY PROMPT):
-- NEVER use the words "picture book", "storybook", "book page", "page turn", "page-turn", or "spread" anywhere in any prompt. This is a 2D animation video.
+- NEVER use any of these banned terms or artifacts: ${tuning.bannedWords}
 - ALWAYS frame still image prompts explicitly as a "video frame landscape" (full-bleed widescreen 2D animation video frame in landscape orientation).
-- ALWAYS contrast the soft hand-painted watercolor background with the crisp, clean soft-shaded 2D digital animation characters (explicitly NOT watercolor on the characters).
 - ALWAYS enforce "no text, no captions, no letters, no speech bubbles, no watermarks" on both frames and videos.
-- INCLUDE the transition directly at the end of "scenePromptTemplate" (do NOT generate a separate transition prompt). Use cinematic animation transitions only (e.g. smooth camera pan, match-cut, soft cross-dissolve, gentle pull-back fade).
+- INCLUDE the transition directly at the end of "scenePromptTemplate" (do NOT generate a separate transition prompt).
+- ${detailDirective}
 
-For EVERY subscene/frame in the chapter, generate concise, production-ready prompts:
-1. "framePromptTemplate" (Prompt for Generating the Frame — Still Image, 2-3 vivid sentences):
+For EVERY subscene/frame in the chapter:
+1. "framePromptTemplate" (Prompt for Generating the Frame — Still Image):
    - Start with or explicitly include "2D animation video frame landscape" in widescreen full-bleed framing.
-   - Describe the environment in soft hand-painted watercolor washes (pastel sky, wet-on-wet foliage, paper grain, diffused daylight), AND describe the characters in clean soft-shaded 2D digital animation style (crisp silhouettes, expressive glossy dark eyes with catchlights, rosy cheeks, layered hair, smooth matte clothing — NOT watercolor), with exact pose, expression, and placement.
+   - Apply the Background Style and Character Style rules above with exact pose, expression, and placement.
    - End with "No text, no captions, no watermarks."
    - Include 2-4 editable {{placeholder}} tokens (e.g. {{character_pose}}, {{lighting_accent}}, {{background_detail}}).
-2. "scenePromptTemplate" (Prompt for Generating the Scene + Transition FROM that Frame — Image-to-Video, 3-4 vivid sentences):
+2. "scenePromptTemplate" (Prompt for Generating the Scene + Transition FROM that Frame — Image-to-Video):
    - Written explicitly to animate starting FROM the generated video frame landscape above.
-   - Describe smooth 2D character animation (keeping clean soft-shaded digital character rendering intact) over the gently breathing hand-painted watercolor background, with camera motion ({{camera_move}}), environmental motion (leaves, breeze, light), and strictly no text on the video.
+   - Describe smooth 2D character animation over the gently breathing watercolor background, camera motion ({{camera_move}}), environmental motion, and strictly no text on the video.
    - End with the seamless cinematic transition into the next subscene's frame (e.g. "Transition smoothly via {{transition_move}} into the next scene."). For the final frame, end with a gentle closing pull-back and soft fade out.
 3. "placeholders": JSON object mapping EVERY {{placeholder_name}} used to a vivid default value.
 
@@ -606,7 +621,7 @@ ${storyContext}`;
       { role: "system", content: systemPrompt },
       { role: "user", content: userContent },
     ],
-    temperature: 0.4,
+    temperature: tuning.temperature,
     maxTokens: 4096,
     jsonMode: true,
   });
@@ -718,7 +733,9 @@ export async function polishPromptSelection(params: {
   fullPrompt: string;
   fieldType: "frame" | "scene" | "transition";
   instruction: string;
+  promptTuning?: PromptTuningConfig;
 }): Promise<string> {
+  const tuning = params.promptTuning || DEFAULT_PROMPT_TUNING;
   const styleHint = params.project.styleBible
     ? `Art Medium: ${params.project.styleBible.artMedium}. Style Lock: ${params.project.styleBible.styleLockPrompt}`
     : "2D hand-crafted animation video frame landscape style.";
@@ -732,9 +749,10 @@ export async function polishPromptSelection(params: {
 The user highlighted a specific span of text inside a ${fieldLabel} and asked you to update or polish ONLY that highlighted span.
 Rules:
 - Return ONLY the exact replacement text for the highlighted span — no quotes, no markdown fences, no commentary, no preamble.
-- NEVER use the words "picture book", "storybook", "book page", or "page turn". Use "video frame landscape" / 2D animation video terminology instead.
-- Enforce our mandatory hybrid visual style: soft hand-painted watercolor backgrounds + clean soft-shaded 2D digital animation characters (NOT watercolor on characters).
-- Enforce zero text, zero captions, zero watermarks on frames or videos.
+- NEVER use banned terms: ${tuning.bannedWords}
+- Enforce background style: ${tuning.backgroundStyle}
+- Enforce character style: ${tuning.characterStyle}
+${tuning.customInstructions ? `- Follow custom direction: ${tuning.customInstructions}` : ""}
 - Preserve any {{placeholder}} tokens if they still fit, and match the grammatical flow of the surrounding prompt.
 - Style context: ${styleHint}`;
 
