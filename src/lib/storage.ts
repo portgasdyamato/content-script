@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { del, list, put } from "@vercel/blob";
+import { del, get, list, put } from "@vercel/blob";
 import {
   AppSettings,
   BookProject,
@@ -44,16 +44,24 @@ async function atomicWriteJson(filePath: string, data: unknown) {
  * timestamped blob (`v-<paddedTimestamp>-<rand>.json`), and reads use `list()` (which
  * hits the Blob index directly with zero CDN staleness) to fetch the latest immutable URL.
  */
-async function readLatestBlobJson<T>(prefix: string): Promise<T | null> {
+async function readLatestBlobJson<T>(prefix: string, legacyPathname?: string): Promise<T | null> {
   try {
     const { blobs } = await list({ prefix, limit: 25 });
-    if (!blobs || blobs.length === 0) return null;
-    // Sort lexicographically descending by pathname (zero-padded timestamp ensures exact newest-first order)
-    const sorted = [...blobs].sort((a, b) => b.pathname.localeCompare(a.pathname));
-    const latest = sorted[0];
-    const res = await fetch(latest.url, { cache: "no-store" });
-    if (!res.ok) return null;
-    return (await res.json()) as T;
+    if (blobs && blobs.length > 0) {
+      const sorted = [...blobs].sort((a, b) => b.pathname.localeCompare(a.pathname));
+      const latest = sorted[0];
+      const res = await fetch(latest.url, { cache: "no-store" });
+      if (res.ok) return (await res.json()) as T;
+    }
+    // Seamless migration fallback from pre-versioned blob path
+    if (legacyPathname) {
+      const legacy = await get(legacyPathname, { access: "public", useCache: false });
+      if (legacy && legacy.statusCode === 200 && legacy.stream) {
+        const text = await new Response(legacy.stream).text();
+        return JSON.parse(text) as T;
+      }
+    }
+    return null;
   } catch {
     return null;
   }
@@ -83,7 +91,7 @@ async function writeVersionedBlobJson(prefix: string, data: unknown): Promise<vo
 
 export async function readDb(): Promise<DatabaseSchema> {
   if (USE_BLOB) {
-    const parsed = await readLatestBlobJson<DatabaseSchema>(BLOB_DB_PREFIX);
+    const parsed = await readLatestBlobJson<DatabaseSchema>(BLOB_DB_PREFIX, "storyframe/db.json");
     if (!parsed || !Array.isArray(parsed.projects)) {
       return { projects: [] };
     }
@@ -139,7 +147,10 @@ export async function readSettings(): Promise<AppSettings> {
 
   let parsed: Partial<AppSettings> | null = null;
   if (USE_BLOB) {
-    parsed = await readLatestBlobJson<Partial<AppSettings>>(BLOB_SETTINGS_PREFIX);
+    parsed = await readLatestBlobJson<Partial<AppSettings>>(
+      BLOB_SETTINGS_PREFIX,
+      "storyframe/settings.json"
+    );
   } else {
     await ensureDir(DATA_DIR);
     try {
