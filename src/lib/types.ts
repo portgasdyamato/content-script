@@ -96,6 +96,7 @@ export interface FrameBeat {
   framePromptTemplate: string;
   scenePromptTemplate: string;
   transitionPromptTemplate: string;
+  audioScript?: string;
   placeholders: Record<string, string>;
 }
 

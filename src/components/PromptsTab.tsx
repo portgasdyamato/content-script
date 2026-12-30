@@ -18,9 +18,11 @@ import {
   ChevronsDownUp,
   ChevronsUpDown,
   Sliders,
+  Volume2,
 } from "lucide-react";
 import { ASPECT_RATIOS, BookProject, Chapter, FrameBeat } from "@/lib/types";
 import {
+  buildFullChapterAudioScript,
   buildFullStyleLockedFramePrompt,
   extractPlaceholderKeys,
   resolvePromptTemplate,
@@ -35,7 +37,7 @@ interface PromptsTabProps {
   onOpenTuning: () => void;
 }
 
-type PromptField = "frame" | "scene";
+type PromptField = "frame" | "scene" | "audio";
 
 interface SelectionPolishState {
   frameId: string;
@@ -65,6 +67,8 @@ export default function PromptsTab({
   const [aspectRatio, setAspectRatio] = useState<string>(defaultAspectRatio || "16:9");
   const [sceneFilter, setSceneFilter] = useState<number | "all">("all");
   const [collapsedFrames, setCollapsedFrames] = useState<Record<string, boolean>>({});
+  const [audioPanelOpen, setAudioPanelOpen] = useState<boolean>(true);
+  const [audioMode, setAudioMode] = useState<"clean" | "timed">("clean");
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
@@ -172,7 +176,9 @@ export default function PromptsTab({
   }, []);
 
   function getFieldTemplateKey(field: PromptField): keyof FrameBeat {
-    return field === "frame" ? "framePromptTemplate" : "scenePromptTemplate";
+    if (field === "frame") return "framePromptTemplate";
+    if (field === "scene") return "scenePromptTemplate";
+    return "audioScript";
   }
 
   function handleTextareaSelect(
@@ -274,6 +280,7 @@ export default function PromptsTab({
       scenePromptTemplate:
         "Starting from this video frame landscape, animate smoothly in 2D animation style: {{camera_move}} as {{subject_action}}, with subtle ambient environmental motion and strictly no text on the video. Transition smoothly via {{transition_move}} into the next scene.",
       transitionPromptTemplate: "",
+      audioScript: "[Warm, cheerful narrator] Write the spoken narration or rhyme for this frame here.",
       placeholders: {
         subject_action: "the main character smiling warmly",
         setting_detail: "a sunlit clearing",
@@ -464,6 +471,83 @@ export default function PromptsTab({
           )}
         </div>
       </div>
+
+      {/* Full Chapter Master Audio Script (Copy-Paste Ready for TTS / Voiceover) */}
+      {framesDraft.length > 0 && (
+        <section className="rounded-xl border border-white/[0.06] bg-[#121215] overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white/[0.02] px-4 py-2.5">
+            <button
+              type="button"
+              onClick={() => setAudioPanelOpen((v) => !v)}
+              className="flex items-center gap-2 text-left"
+            >
+              {audioPanelOpen ? (
+                <ChevronDown className="h-4 w-4 text-[#71717A]" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-[#71717A]" />
+              )}
+              <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+              <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-[#FAFAFA]">
+                Full Chapter Audio Script
+              </span>
+              <span className="font-mono text-[10px] text-[#71717A]">
+                ({framesDraft.reduce((sum, f) => sum + (Number(f.durationSeconds) || 5), 0)}s total)
+              </span>
+            </button>
+
+            <div className="flex items-center gap-1.5">
+              <div className="flex items-center rounded-md bg-white/[0.04] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setAudioMode("clean")}
+                  className={`rounded px-2 py-0.5 text-[10.5px] font-medium transition ${
+                    audioMode === "clean"
+                      ? "bg-[#FAFAFA] text-[#09090B] font-semibold"
+                      : "text-[#A1A1AA] hover:text-[#FAFAFA]"
+                  }`}
+                >
+                  Clean VO (TTS)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAudioMode("timed")}
+                  className={`rounded px-2 py-0.5 text-[10.5px] font-medium transition ${
+                    audioMode === "timed"
+                      ? "bg-[#FAFAFA] text-[#09090B] font-semibold"
+                      : "text-[#A1A1AA] hover:text-[#FAFAFA]"
+                  }`}
+                >
+                  Timed + Cues
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  copyText("full-audio-script", buildFullChapterAudioScript(framesDraft, audioMode))
+                }
+                className="inline-flex items-center gap-1 rounded-md bg-emerald-400/15 px-2.5 py-1 text-[11px] font-medium text-emerald-400 transition hover:bg-emerald-400/25"
+              >
+                {copiedKey === "full-audio-script" ? (
+                  <Check className="h-3 w-3" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                {copiedKey === "full-audio-script" ? "Copied" : "Copy Full Script"}
+              </button>
+            </div>
+          </div>
+
+          {audioPanelOpen && (
+            <div className="border-t border-white/[0.05] p-3.5">
+              <pre className="max-h-40 overflow-y-auto whitespace-pre-wrap rounded-lg bg-[#0D0D10] p-3 font-sans text-[12.5px] leading-[1.65] text-[#E4E4E7]">
+                {buildFullChapterAudioScript(framesDraft, audioMode) ||
+                  "Regenerate prompts or type audio scripts in the frames below to compile the full chapter voiceover script."}
+              </pre>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Production Shot Cards */}
       {framesDraft.length === 0 ? (
@@ -739,6 +823,56 @@ export default function PromptsTab({
                           className="h-44 w-full resize-none overflow-y-auto rounded-lg bg-[#0D0D10] p-3 text-[12.5px] leading-[1.6] text-[#E4E4E7] placeholder:text-[#52525B] focus:bg-[#0B0B0E] focus:outline-none"
                         />
                       </div>
+                    </div>
+
+                    {/* 03 Per-Frame Audio / Voiceover Script */}
+                    <div className="flex flex-col rounded-xl bg-white/[0.025] p-3.5 space-y-2">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-emerald-400">
+                          <Volume2 className="h-3 w-3" />
+                          03 · Audio / Voiceover Script ({frame.durationSeconds}s)
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openWholeBoxPolish(frame, "audio")}
+                            className="inline-flex items-center gap-1 rounded bg-sky-400/12 px-2 py-0.5 text-[10.5px] font-medium text-sky-400 transition hover:bg-sky-400/20"
+                            title="Polish this voiceover script with AI"
+                          >
+                            <Sparkles className="h-2.5 w-2.5" />
+                            AI
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              copyText(`${frame.id}-audio`, frame.audioScript || frame.rhymeLine || "")
+                            }
+                            className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-[#A1A1AA] transition hover:bg-white/[0.1] hover:text-[#FAFAFA]"
+                          >
+                            {copiedKey === `${frame.id}-audio` ? (
+                              <Check className="h-3 w-3 text-emerald-400" />
+                            ) : (
+                              <Copy className="h-3 w-3" />
+                            )}
+                            Copy
+                          </button>
+                        </div>
+                      </div>
+
+                      <textarea
+                        value={frame.audioScript ?? frame.rhymeLine ?? ""}
+                        onChange={(e) =>
+                          updateFrame(frame.id, (f) => ({
+                            ...f,
+                            audioScript: e.target.value,
+                          }))
+                        }
+                        onSelect={(e) =>
+                          handleTextareaSelect(frame.id, "audio", e.currentTarget)
+                        }
+                        placeholder="[Warm narrator, gentle pace] Enter voiceover narration or rhyme for this frame..."
+                        className="h-24 w-full resize-none overflow-y-auto rounded-lg bg-[#0D0D10] p-3 text-[12.5px] leading-[1.6] text-[#E4E4E7] placeholder:text-[#52525B] focus:bg-[#0B0B0E] focus:outline-none"
+                      />
                     </div>
                   </div>
                 )}

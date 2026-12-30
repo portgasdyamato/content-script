@@ -596,7 +596,10 @@ For EVERY subscene/frame in the chapter:
    - Written explicitly to animate starting FROM the generated video frame landscape above.
    - Describe smooth 2D character animation over the gently breathing watercolor background, camera motion ({{camera_move}}), environmental motion, and strictly no text on the video.
    - End with the seamless cinematic transition into the next subscene's frame (e.g. "Transition smoothly via {{transition_move}} into the next scene."). For the final frame, end with a gentle closing pull-back and soft fade out.
-3. "placeholders": JSON object mapping EVERY {{placeholder_name}} used to a vivid default value.
+3. "audioScript" (Voiceover / Audio Narration Script for this Frame — ready for TTS or voice actor):
+   - Write the exact spoken narration / rhyme / dialogue for this frame synced to its durationSeconds (preserving the story's original language and rhymes verbatim if present).
+   - Prefix with a brief delivery cue in square brackets like [Warm, cheerful narrator] and optional subtle ambient cue like [SFX: gentle birdsong].
+4. "placeholders": JSON object mapping EVERY {{placeholder_name}} used to a vivid default value.
 
 Return ONLY valid JSON:
 {
@@ -614,6 +617,7 @@ Return ONLY valid JSON:
       "transitionType": "e.g. Soft cross-dissolve / Smooth pan right / Match-cut",
       "framePromptTemplate": "2D animation video frame landscape ...",
       "scenePromptTemplate": "Starting from this video frame landscape, ... Transition smoothly via ...",
+      "audioScript": "[Warm narrator, gentle pace] ... [SFX: soft morning breeze]",
       "placeholders": {
         "character_pose": "...",
         "camera_move": "...",
@@ -677,6 +681,7 @@ ${storyContext}`;
     framePromptTemplate: f.framePromptTemplate || "",
     scenePromptTemplate: f.scenePromptTemplate || "",
     transitionPromptTemplate: "",
+    audioScript: f.audioScript || f.rhymeLine || "",
     placeholders:
       f.placeholders && typeof f.placeholders === "object"
         ? (f.placeholders as Record<string, string>)
@@ -762,7 +767,7 @@ export async function polishPromptSelection(params: {
   project: BookProject;
   selectedText: string;
   fullPrompt: string;
-  fieldType: "frame" | "scene" | "transition";
+  fieldType: "frame" | "scene" | "transition" | "audio";
   instruction: string;
   promptTuning?: PromptTuningConfig;
 }): Promise<string> {
@@ -772,7 +777,9 @@ export async function polishPromptSelection(params: {
     : "2D hand-crafted animation video frame landscape style.";
 
   const fieldLabel =
-    params.fieldType === "frame"
+    params.fieldType === "audio"
+      ? "Audio / Voiceover Narration Script (for TTS or voice actor)"
+      : params.fieldType === "frame"
       ? "Frame Generation Prompt (still 2D animation video frame landscape, no text)"
       : "Scene & Transition Generation Prompt (image-to-video animated from the frame, including the closing transition, no text)";
 

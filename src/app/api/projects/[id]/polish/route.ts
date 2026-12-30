@@ -15,7 +15,11 @@ export async function POST(
     const fullPrompt = String(body.fullPrompt || "");
     const instruction = String(body.instruction || "").trim();
     const fieldType =
-      body.fieldType === "scene" || body.fieldType === "transition" ? body.fieldType : "frame";
+      body.fieldType === "scene" ||
+      body.fieldType === "transition" ||
+      body.fieldType === "audio"
+        ? body.fieldType
+        : "frame";
 
     if (!selectedText) {
       return NextResponse.json({ error: "No text selected to polish." }, { status: 400 });

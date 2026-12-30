@@ -81,6 +81,38 @@ export function buildFullStyleLockedFramePrompt(
   return parts.join("\n\n");
 }
 
+export function buildFullChapterAudioScript(
+  frames: FrameBeat[],
+  mode: "clean" | "timed" = "clean"
+): string {
+  if (!frames.length) return "";
+  let elapsed = 0;
+  const blocks: string[] = [];
+
+  for (const frame of frames) {
+    const raw = (frame.audioScript || frame.rhymeLine || "").trim();
+    const startSec = elapsed;
+    const dur = Number(frame.durationSeconds) || 5;
+    elapsed += dur;
+    if (!raw) continue;
+
+    if (mode === "clean") {
+      // Strip bracketed direction/SFX cues for clean TTS copy-paste (e.g. ElevenLabs)
+      const spoken = raw.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim();
+      if (spoken) blocks.push(spoken);
+    } else {
+      const mmss = (s: number) =>
+        `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+      const tag = `[${mmss(startSec)}–${mmss(elapsed)} | FR ${String(frame.index).padStart(2, "0")}${
+        frame.subsceneCode ? ` · SC ${frame.sceneNumber || 1} · ${frame.subsceneCode}` : ""
+      } — ${frame.title}]`;
+      blocks.push(`${tag}\n${raw}`);
+    }
+  }
+
+  return blocks.join("\n\n");
+}
+
 export function formatChapterExportMarkdown(project: BookProject, chapter: Chapter): string {
   const lines: string[] = [];
   lines.push(`# ${project.title} — Chapter ${chapter.number}: ${chapter.title}`);
@@ -178,6 +210,20 @@ export function formatChapterExportMarkdown(project: BookProject, chapter: Chapt
       lines.push("");
       lines.push("#### 2. Scene & Transition Prompt (Image-to-Video From This Frame — No Text)");
       lines.push(resolvedScene);
+      lines.push("");
+      if (frame.audioScript || frame.rhymeLine) {
+        lines.push("#### 3. Audio / Voiceover Script");
+        lines.push(frame.audioScript || frame.rhymeLine);
+        lines.push("");
+      }
+    }
+
+    const fullVo = buildFullChapterAudioScript(chapter.frames, "timed");
+    if (fullVo) {
+      lines.push("## 4. Full Chapter Master Audio Script");
+      lines.push("```text");
+      lines.push(fullVo);
+      lines.push("```");
       lines.push("");
     }
   }
