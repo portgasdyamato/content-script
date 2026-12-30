@@ -6,7 +6,7 @@ export const maxDuration = 60;
 
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB per page
 const MAX_FILES_PER_BATCH = 10;
-const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|gif|bmp|avif|jfif)$/i;
+const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|gif|bmp|avif|jfif|heic|heif)$/i;
 
 function inferImageMime(fileName: string, rawType: string): string | null {
   const t = (rawType || "").toLowerCase().trim();
@@ -22,6 +22,8 @@ function inferImageMime(fileName: string, rawType: string): string | null {
   if (lower.endsWith(".gif")) return "image/gif";
   if (lower.endsWith(".avif")) return "image/avif";
   if (lower.endsWith(".bmp")) return "image/bmp";
+  if (lower.endsWith(".heic")) return "image/heic";
+  if (lower.endsWith(".heif")) return "image/heif";
   return null;
 }
 
@@ -63,7 +65,7 @@ export async function POST(
       const mimeType = inferImageMime(file.name, file.type);
       if (!mimeType && !IMAGE_EXT_REGEX.test(file.name)) {
         return NextResponse.json(
-          { error: `"${file.name}" is not a supported image (PNG, JPG, JPEG, WebP).` },
+          { error: `"${file.name}" is not a supported image (PNG, JPG, JPEG, HEIC, HEIF, WebP).` },
           { status: 400 }
         );
       }

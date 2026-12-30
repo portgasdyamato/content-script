@@ -293,8 +293,12 @@ function getSafeExtension(originalName: string, mimeType: string): string {
   if (lowerMime.includes("jpeg") || lowerMime.includes("jpg")) return "jpg";
   if (lowerMime.includes("webp")) return "webp";
   if (lowerMime.includes("gif")) return "gif";
+  if (lowerMime.includes("heic")) return "heic";
+  if (lowerMime.includes("heif")) return "heif";
   if (lowerMime.includes("png")) return "png";
   const ext = path.extname(originalName).replace(".", "").toLowerCase();
-  if (["png", "jpg", "jpeg", "webp", "gif"].includes(ext)) return ext === "jpeg" ? "jpg" : ext;
+  if (["png", "jpg", "jpeg", "webp", "gif", "heic", "heif"].includes(ext)) {
+    return ext === "jpeg" ? "jpg" : ext;
+  }
   return "png";
 }

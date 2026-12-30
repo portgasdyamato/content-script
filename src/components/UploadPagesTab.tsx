@@ -62,15 +62,38 @@ export default function UploadPagesTab({
     });
   }
 
+  function isHeicFile(file: File): boolean {
+    const t = (file.type || "").toLowerCase();
+    return t === "image/heic" || t === "image/heif" || /\.(heic|heif)$/i.test(file.name || "");
+  }
+
+  async function convertHeicIfNeeded(file: File): Promise<File> {
+    if (!isHeicFile(file)) return file;
+    const mod = await import("heic2any");
+    const heic2any = (mod.default || mod) as (opts: {
+      blob: Blob;
+      toType: string;
+      quality?: number;
+    }) => Promise<Blob | Blob[]>;
+    const converted = await heic2any({
+      blob: file,
+      toType: "image/jpeg",
+      quality: 0.9,
+    });
+    const outBlob = Array.isArray(converted) ? converted[0] : converted;
+    const nextName = file.name.replace(/\.(heic|heif)$/i, "") + ".jpg";
+    return new File([outBlob], nextName, { type: "image/jpeg" });
+  }
+
   function isSupportedImageFile(file: File): boolean {
     if (file.type && file.type.toLowerCase().startsWith("image/")) return true;
-    return /\.(png|jpe?g|webp|gif|bmp|avif|jfif)$/i.test(file.name || "");
+    return /\.(png|jpe?g|webp|gif|bmp|avif|jfif|heic|heif)$/i.test(file.name || "");
   }
 
   async function uploadFiles(fileList: FileList | File[]) {
     const files = Array.from(fileList).filter(isSupportedImageFile);
     if (files.length === 0) {
-      setError("Please select image files (PNG, JPG, JPEG, WebP).");
+      setError("Please select image files (PNG, JPG, JPEG, HEIC, HEIF, WebP).");
       return;
     }
     if (files.length > 10) {
@@ -81,8 +104,13 @@ export default function UploadPagesTab({
     setError(null);
     try {
       for (let i = 0; i < files.length; i++) {
+        let currentFile = files[i];
+        if (isHeicFile(currentFile)) {
+          setUploadProgress(`Converting HEIC page ${i + 1} of ${files.length}...`);
+          currentFile = await convertHeicIfNeeded(currentFile);
+        }
         setUploadProgress(`Uploading page ${i + 1} of ${files.length}...`);
-        const prepared = await compressImageIfNeeded(files[i]);
+        const prepared = await compressImageIfNeeded(currentFile);
         const formData = new FormData();
         formData.append("uploadedBy", memberName || "Team Member");
         formData.append("files", prepared);
@@ -195,7 +223,7 @@ export default function UploadPagesTab({
           ref={inputRef}
           type="file"
           multiple
-          accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif"
+          accept=".png,.jpg,.jpeg,.heic,.heif,.webp,.gif,image/png,image/jpeg,image/heic,image/heif,image/webp,image/gif"
           className="hidden"
           onChange={(e) => {
             if (e.target.files?.length) uploadFiles(e.target.files);
@@ -212,7 +240,7 @@ export default function UploadPagesTab({
           {uploading ? uploadProgress || "Uploading pages..." : "Drop book pages here, or click to browse"}
         </p>
         <p className="mt-1 text-xs text-[#71717A]">
-          PNG, JPG, WebP · Tagged as{" "}
+          PNG, JPG, JPEG, HEIC, HEIF, WebP · Tagged as{" "}
           <span className="text-[#A1A1AA] font-medium">{memberName}</span>
         </p>
       </div>
