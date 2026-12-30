@@ -35,6 +35,7 @@ export async function POST(
 
     const frames = await generateChapterPrompts({
       apiKey: settings.openRouterApiKey,
+      geminiApiKey: settings.geminiApiKey,
       model: settings.visionModel,
       project,
       chapter,

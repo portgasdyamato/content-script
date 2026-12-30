@@ -16,6 +16,7 @@ export async function POST(request: Request) {
     const updated = await saveSettings({
       openRouterApiKey:
         typeof body.openRouterApiKey === "string" ? body.openRouterApiKey : undefined,
+      geminiApiKey: typeof body.geminiApiKey === "string" ? body.geminiApiKey : undefined,
       visionModel: typeof body.visionModel === "string" ? body.visionModel : undefined,
       defaultAspectRatio:
         typeof body.defaultAspectRatio === "string" ? body.defaultAspectRatio : undefined,

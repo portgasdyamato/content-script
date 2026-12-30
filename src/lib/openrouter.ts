@@ -141,6 +141,7 @@ async function callGeminiDirect(params: {
 
 async function callOpenRouter(params: {
   apiKey: string;
+  geminiApiKey?: string;
   model: string;
   messages: Array<{ role: "system" | "user" | "assistant"; content: MessageContent }>;
   temperature?: number;
@@ -149,14 +150,37 @@ async function callOpenRouter(params: {
   _retried402?: boolean;
   _triedModels?: string[];
 }): Promise<any> {
+  const effectiveGeminiKey = params.geminiApiKey?.trim() || process.env.GEMINI_API_KEY?.trim() || "";
+  const isFreeModel = params.model.endsWith(":free") || params.model === "openrouter/free";
+  const hasImages = messagesContainImages(params.messages);
+
+  // If the user has a Gemini API key and is on a rate-limited :free OpenRouter vision model,
+  // use direct Gemini 2.5 Flash immediately for fast, 429-free vision & structured JSON!
+  if (effectiveGeminiKey && (isFreeModel || !params.apiKey)) {
+    try {
+      return await callGeminiDirect({
+        geminiApiKey: effectiveGeminiKey,
+        messages: params.messages,
+        temperature: params.temperature,
+        maxTokens: params.maxTokens,
+        jsonMode: params.jsonMode,
+      });
+    } catch {
+      if (!params.apiKey) {
+        throw new Error(
+          "Gemini API call failed and no OpenRouter API key is configured. Check your keys in Settings."
+        );
+      }
+      // Otherwise fall through to OpenRouter
+    }
+  }
+
   if (!params.apiKey) {
     throw new Error(
-      "OpenRouter API key is not configured. Click Settings in the top bar and add your OpenRouter API key."
+      "No API key configured. Click Settings in the top bar and add your OpenRouter or Google Gemini API key."
     );
   }
 
-  const isFreeModel = params.model.endsWith(":free") || params.model === "openrouter/free";
-  const hasImages = messagesContainImages(params.messages);
   const fallbackPool = hasImages ? FREE_VISION_FALLBACKS : FREE_TEXT_FALLBACKS;
 
   const body: Record<string, unknown> = {
@@ -243,11 +267,9 @@ async function callOpenRouter(params: {
           _triedModels: Array.from(tried),
         });
       }
-      // If all OpenRouter free models are rate-limited, fall back to direct Gemini 2.5 Flash if GEMINI_API_KEY is set
-      const geminiKey = process.env.GEMINI_API_KEY?.trim();
-      if (geminiKey) {
+      if (effectiveGeminiKey) {
         return callGeminiDirect({
-          geminiApiKey: geminiKey,
+          geminiApiKey: effectiveGeminiKey,
           messages: params.messages,
           temperature: params.temperature,
           maxTokens: params.maxTokens,
@@ -315,6 +337,7 @@ async function buildPageImageParts(
 
 export async function decodeStyleFromPages(params: {
   apiKey: string;
+  geminiApiKey?: string;
   model: string;
   pages: ReferencePage[];
   bookTitle: string;
@@ -366,6 +389,7 @@ Return ONLY valid JSON matching this exact schema:
 
   const data = await callOpenRouter({
     apiKey: params.apiKey,
+    geminiApiKey: params.geminiApiKey,
     model: params.model,
     messages: [
       { role: "system", content: systemPrompt },
@@ -410,6 +434,7 @@ Return ONLY valid JSON matching this exact schema:
 
 export async function digitizeChapterFromPages(params: {
   apiKey: string;
+  geminiApiKey?: string;
   model: string;
   pages: ReferencePage[];
   bookTitle: string;
@@ -459,6 +484,7 @@ Return ONLY valid JSON matching this exact schema:
 
   const data = await callOpenRouter({
     apiKey: params.apiKey,
+    geminiApiKey: params.geminiApiKey,
     model: params.model,
     messages: [
       { role: "system", content: systemPrompt },
@@ -510,6 +536,7 @@ Return ONLY valid JSON matching this exact schema:
 
 export async function generateChapterPrompts(params: {
   apiKey: string;
+  geminiApiKey?: string;
   model: string;
   project: BookProject;
   chapter: Chapter;
@@ -616,6 +643,7 @@ ${storyContext}`;
 
   const data = await callOpenRouter({
     apiKey: params.apiKey,
+    geminiApiKey: params.geminiApiKey,
     model: preferredModel,
     messages: [
       { role: "system", content: systemPrompt },
@@ -658,6 +686,7 @@ ${storyContext}`;
 
 export async function chatWithDirector(params: {
   apiKey: string;
+  geminiApiKey?: string;
   model: string;
   project: BookProject;
   chapter: Chapter | null;
@@ -708,6 +737,7 @@ ${chapterSummary}`;
 
   const data = await callOpenRouter({
     apiKey: params.apiKey,
+    geminiApiKey: params.geminiApiKey,
     model: preferredModel,
     messages: [
       { role: "system", content: systemPrompt },
@@ -727,6 +757,7 @@ ${chapterSummary}`;
 
 export async function polishPromptSelection(params: {
   apiKey: string;
+  geminiApiKey?: string;
   model: string;
   project: BookProject;
   selectedText: string;
@@ -773,6 +804,7 @@ Return ONLY the replacement text for the highlighted selection:`;
 
   const data = await callOpenRouter({
     apiKey: params.apiKey,
+    geminiApiKey: params.geminiApiKey,
     model: preferredModel,
     messages: [
       { role: "system", content: systemPrompt },

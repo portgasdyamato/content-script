@@ -32,6 +32,7 @@ export async function POST(
 
     const reply = await chatWithDirector({
       apiKey: settings.openRouterApiKey,
+      geminiApiKey: settings.geminiApiKey,
       model: settings.visionModel,
       project,
       chapter,

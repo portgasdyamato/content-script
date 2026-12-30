@@ -30,6 +30,7 @@ export default function SettingsModal({
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
   const [apiKeyInput, setApiKeyInput] = useState("");
+  const [geminiKeyInput, setGeminiKeyInput] = useState("");
   const [visionModel, setVisionModel] = useState(
     settings?.visionModel || RECOMMENDED_VISION_MODELS[0].id
   );
@@ -71,6 +72,7 @@ export default function SettingsModal({
         promptTuning: tuning,
       };
       if (apiKeyInput.trim()) payload.openRouterApiKey = apiKeyInput.trim();
+      if (geminiKeyInput.trim()) payload.geminiApiKey = geminiKeyInput.trim();
 
       const res = await fetch("/api/settings", {
         method: "POST",
@@ -82,6 +84,7 @@ export default function SettingsModal({
 
       onSaved(data);
       setApiKeyInput("");
+      setGeminiKeyInput("");
       setSavedToast(true);
       setTimeout(() => {
         setSavedToast(false);
@@ -199,6 +202,44 @@ export default function SettingsModal({
                     openrouter.ai/keys
                   </a>
                   .
+                </p>
+              </div>
+
+              {/* Google Gemini API Key (Fast & Free Vision — Eliminates 429s) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <label className="text-[11px] font-semibold uppercase tracking-[0.06em] text-emerald-400">
+                    Google Gemini API Key (Recommended · Free 429-Free Vision)
+                  </label>
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-[11px] font-medium ${
+                      settings?.hasGeminiKey ? "text-emerald-400" : "text-[#71717A]"
+                    }`}
+                  >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${
+                        settings?.hasGeminiKey ? "bg-emerald-400" : "bg-[#52525B]"
+                      }`}
+                    />
+                    {settings?.hasGeminiKey
+                      ? `Connected (${settings.maskedGeminiKey})`
+                      : "Optional"}
+                  </span>
+                </div>
+                <input
+                  type="password"
+                  value={geminiKeyInput}
+                  onChange={(e) => setGeminiKeyInput(e.target.value)}
+                  placeholder={
+                    settings?.hasGeminiKey
+                      ? "Leave blank to keep existing Gemini key, or paste new AIza..."
+                      : "AIzaSy... (from aistudio.google.com/apikey)"
+                  }
+                  className="w-full rounded-lg bg-white/[0.04] px-3.5 py-2.5 text-xs font-mono text-[#F4F4F5] placeholder:text-[#52525B] focus:bg-white/[0.06] focus:outline-none"
+                />
+                <p className="text-[11px] text-[#71717A]">
+                  Powers fast Gemini 2.5 Flash vision &amp; JSON (1,500 free requests/day) so
+                  Style Decoding and Storyline Digitization never hit OpenRouter 429 rate limits.
                 </p>
               </div>
 

@@ -181,6 +181,7 @@ function normalizePromptTuning(
 
 export async function readSettings(): Promise<AppSettings> {
   const envKey = process.env.OPENROUTER_API_KEY?.trim() || "";
+  const envGemini = process.env.GEMINI_API_KEY?.trim() || "";
 
   let parsed: Partial<AppSettings> | null = null;
   if (USE_BLOB) {
@@ -201,6 +202,7 @@ export async function readSettings(): Promise<AppSettings> {
   const rawVision = parsed?.visionModel?.trim() || DEFAULT_VISION_MODEL;
   return {
     openRouterApiKey: parsed?.openRouterApiKey?.trim() || envKey,
+    geminiApiKey: parsed?.geminiApiKey?.trim() || envGemini,
     visionModel: RETIRED_VISION_MODELS.has(rawVision) ? DEFAULT_VISION_MODEL : rawVision,
     defaultAspectRatio: parsed?.defaultAspectRatio?.trim() || DEFAULT_ASPECT_RATIO,
     promptTuning: normalizePromptTuning(parsed?.promptTuning),
@@ -214,6 +216,8 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<Publi
       partial.openRouterApiKey !== undefined
         ? partial.openRouterApiKey.trim()
         : current.openRouterApiKey,
+    geminiApiKey:
+      partial.geminiApiKey !== undefined ? partial.geminiApiKey.trim() : current.geminiApiKey,
     visionModel: partial.visionModel?.trim() || current.visionModel,
     defaultAspectRatio: partial.defaultAspectRatio?.trim() || current.defaultAspectRatio,
     promptTuning: partial.promptTuning
@@ -231,10 +235,13 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<Publi
 export function toPublicSettings(settings: AppSettings): PublicAppSettings {
   const envKey = process.env.OPENROUTER_API_KEY?.trim() || "";
   const activeKey = settings.openRouterApiKey || envKey;
+  const activeGemini = settings.geminiApiKey || process.env.GEMINI_API_KEY?.trim() || "";
   return {
     hasApiKey: Boolean(activeKey),
     maskedApiKey: maskKey(activeKey),
     envKeyActive: Boolean(envKey && !settings.openRouterApiKey),
+    hasGeminiKey: Boolean(activeGemini),
+    maskedGeminiKey: maskKey(activeGemini),
     visionModel: settings.visionModel,
     defaultAspectRatio: settings.defaultAspectRatio,
     promptTuning: settings.promptTuning,

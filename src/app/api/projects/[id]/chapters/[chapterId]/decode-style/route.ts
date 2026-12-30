@@ -30,6 +30,7 @@ export async function POST(
 
     const styleBible = await decodeStyleFromPages({
       apiKey: settings.openRouterApiKey,
+      geminiApiKey: settings.geminiApiKey,
       model: settings.visionModel,
       pages: chapter.referencePages,
       bookTitle: project.title,

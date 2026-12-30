@@ -28,6 +28,7 @@ export async function POST(
 
     const replacement = await polishPromptSelection({
       apiKey: settings.openRouterApiKey,
+      geminiApiKey: settings.geminiApiKey,
       model: settings.visionModel,
       project,
       selectedText,

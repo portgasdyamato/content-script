@@ -148,6 +148,7 @@ export interface PromptTuningConfig {
 
 export interface AppSettings {
   openRouterApiKey: string;
+  geminiApiKey: string;
   visionModel: string;
   defaultAspectRatio: string;
   promptTuning: PromptTuningConfig;
@@ -157,6 +158,8 @@ export interface PublicAppSettings {
   hasApiKey: boolean;
   maskedApiKey: string;
   envKeyActive: boolean;
+  hasGeminiKey: boolean;
+  maskedGeminiKey: string;
   visionModel: string;
   defaultAspectRatio: string;
   promptTuning: PromptTuningConfig;
