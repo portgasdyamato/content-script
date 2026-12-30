@@ -54,10 +54,14 @@ export function buildFullStyleLockedFramePrompt(
     }
   }
 
-  parts.push(`FRAME PROMPT (${frame.aspectRatio}):\n${resolvedFrame}`);
+  parts.push(
+    `VIDEO FRAME LANDSCAPE PROMPT (${frame.aspectRatio} widescreen, strictly no text, no captions, no letters, no watermarks):\n${resolvedFrame}`
+  );
 
   if (styleBible?.negativeConstraints) {
     parts.push(`AVOID: ${styleBible.negativeConstraints}`);
+  } else {
+    parts.push("AVOID: text, letters, subtitles, captions, speech bubbles, book borders, page edges, watermarks, 3D CGI");
   }
 
   return parts.join("\n\n");
@@ -145,7 +149,6 @@ export function formatChapterExportMarkdown(project: BookProject, chapter: Chapt
     for (const frame of chapter.frames) {
       const resolvedFrame = resolvePromptTemplate(frame.framePromptTemplate, frame.placeholders);
       const resolvedScene = resolvePromptTemplate(frame.scenePromptTemplate, frame.placeholders);
-      const resolvedTrans = resolvePromptTemplate(frame.transitionPromptTemplate, frame.placeholders);
       const sceneTag = frame.subsceneCode
         ? ` [Scene ${frame.sceneNumber || 1} · Subscene ${frame.subsceneCode}]`
         : "";
@@ -156,14 +159,11 @@ export function formatChapterExportMarkdown(project: BookProject, chapter: Chapt
         `- **Duration:** ${frame.durationSeconds}s | **Aspect Ratio:** ${frame.aspectRatio} | **Camera:** ${frame.cameraMovement} | **Transition:** ${frame.transitionType}`
       );
       lines.push("");
-      lines.push("#### 1. Frame Generation Prompt (Image — 1-to-1 Style)");
+      lines.push("#### 1. Frame Generation Prompt (Video Frame Landscape — No Text)");
       lines.push(resolvedFrame);
       lines.push("");
-      lines.push("#### 2. Scene Generation Prompt (Image-to-Video from this Frame)");
+      lines.push("#### 2. Scene & Transition Prompt (Image-to-Video From This Frame — No Text)");
       lines.push(resolvedScene);
-      lines.push("");
-      lines.push("#### 3. Transition Prompt (To Next Frame)");
-      lines.push(resolvedTrans);
       lines.push("");
     }
   }

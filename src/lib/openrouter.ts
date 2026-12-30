@@ -319,29 +319,30 @@ export async function decodeStyleFromPages(params: {
 }): Promise<StyleBible> {
   const imageParts = await buildPageImageParts(params.pages, 2);
 
-  const systemPrompt = `You are a master children's picture-book art director and visual style decoder.
-Analyze the uploaded picture book reference pages and produce a 1-to-1 Art Style Bible so every frame prompt preserves the book's exact visual universe.
+  const systemPrompt = `You are a master 2D animation art director and visual style decoder.
+Analyze the uploaded reference illustrations and produce a 1-to-1 Art Style Bible so every animated video frame prompt preserves the exact visual universe.
+IMPORTANT: The final output is a widescreen 2D animation video — NEVER use the words "picture book", "book page", "page turn", or "storybook page" in your styleLockPrompt.
 Return ONLY valid JSON matching this exact schema:
 {
-  "artMedium": "Exact traditional/digital medium (e.g. hand-painted watercolor with soft sepia ink outlines on cold-press cotton paper)",
+  "artMedium": "Exact 2D illustration/animation medium (e.g. hand-painted 2D watercolor animation with soft sepia ink outlines)",
   "colorPalette": [
     { "name": "Warm Honey Ochre", "hex": "#D9A441", "usage": "Sunlight accents and character scarf" }
   ],
-  "lineworkAndTexture": "Detailed description of brush strokes, ink weight, paper grain, edges",
+  "lineworkAndTexture": "Detailed description of brush strokes, ink weight, surface texture, edges",
   "lightingAndMood": "Ambient lighting direction, shadow softness, emotional warmth, atmosphere",
-  "compositionRules": "Framing habits, perspective, depth layering, focal hierarchy",
-  "typographyAndLayout": "Observed book typography style and illustration layout notes",
+  "compositionRules": "Widescreen landscape framing habits, perspective, depth layering, focal hierarchy",
+  "typographyAndLayout": "Visual layout and staging notes (strictly no overlaid text on video frames)",
   "characters": [
     {
       "name": "Character Name or Role",
       "visualDescription": "Age/species, facial features, proportions, hair/fur, silhouette",
       "clothing": "Exact outfit pieces and accessories",
       "colors": "Signature colors tied to this character",
-      "distinctiveTraits": "Unmistakable visual anchors to preserve across every frame"
+      "distinctiveTraits": "Unmistakable visual anchors to preserve across every video frame"
     }
   ],
-  "styleLockPrompt": "A dense, reusable 3-5 sentence master style prompt that locks 1-to-1 to this book's art style, medium, brush texture, palette, and proportions.",
-  "negativeConstraints": "Comma-separated list of styles/artifacts to forbid so the style never drifts (e.g. 3D CGI, glossy plastic shading, photorealism, modern neon gradients, text overlays)"
+  "styleLockPrompt": "A dense, reusable 3-5 sentence master 2D animation style directive for widescreen video frame landscape generation that locks 1-to-1 to this exact art medium, brush texture, palette, and character proportions. Strictly no text, no captions, no borders.",
+  "negativeConstraints": "Comma-separated list of artifacts to forbid: text, typography, letters, subtitles, captions, speech bubbles, book borders, page edges, watermarks, 3D CGI, photorealistic photography, glossy plastic lighting"
 }`;
 
   const userParts: Array<ContentPartText | ContentPartImage> = [
@@ -390,7 +391,7 @@ Return ONLY valid JSON matching this exact schema:
     styleLockPrompt: parsed.styleLockPrompt || "",
     negativeConstraints:
       parsed.negativeConstraints ||
-      "3D CGI, photorealistic photography, glossy plastic lighting, watermarks, overlaid book text",
+      "text, letters, subtitles, captions, speech bubbles, watermarks, book borders, page edges, 3D CGI, photorealistic photography, glossy plastic lighting",
     decodedAt: new Date().toISOString(),
     decodedBy: params.decodedBy,
   };
@@ -509,7 +510,7 @@ export async function generateChapterPrompts(params: {
 
   const styleContext = params.project.styleBible
     ? JSON.stringify(params.project.styleBible, null, 2)
-    : "No Style Bible decoded yet — describe a warm, consistent hand-illustrated 2D picture-book art style matching the chapter's visual cues.";
+    : "No Style Bible decoded yet — describe a warm, consistent hand-crafted 2D animation art style matching the chapter's visual cues.";
 
   const storyContext = params.chapter.digitizedContent
     ? JSON.stringify(params.chapter.digitizedContent, null, 2)
@@ -523,18 +524,25 @@ export async function generateChapterPrompts(params: {
       ? "Produce 1 frame beat for EVERY subscene in the chapter's Scenes & Subscenes breakdown, keeping exact sceneNumber and subsceneCode alignment."
       : "Produce 4 to 6 sequential frame beats organized into Scenes & Subscenes covering the entire chapter.";
 
-  const systemPrompt = `You are a senior storyboard director and AI prompt engineer converting picture books into animated story videos while preserving the book's 2D art style 1-to-1.
+  const systemPrompt = `You are a senior 2D animation director and AI video prompt engineer turning stories into widescreen animated videos while preserving the reference art style 1-to-1.
 
-For EVERY subscene/frame in the chapter, generate concise, production-ready prompts (2-3 vivid sentences each):
-1. "framePromptTemplate" (Prompt for Generating the Frame — Still Image):
-   - Describes exact composition, character placement, pose, expression, clothing, background, lighting, AND explicitly locks to the book's exact 2D illustration medium, linework, texture, and color palette.
+STRICT RULES (MUST FOLLOW IN EVERY PROMPT):
+- NEVER use the words "picture book", "storybook", "book page", "page turn", "page-turn", or "spread" anywhere in any prompt. This is a 2D animation video.
+- ALWAYS frame still image prompts explicitly as a "video frame landscape" (full-bleed widescreen 2D animation video frame in landscape orientation).
+- ALWAYS enforce "no text, no captions, no letters, no speech bubbles, no watermarks" on both frames and videos.
+- INCLUDE the transition directly at the end of "scenePromptTemplate" (do NOT generate a separate transition prompt). Use cinematic animation transitions only (e.g. smooth camera pan, match-cut, soft cross-dissolve, gentle pull-back fade).
+
+For EVERY subscene/frame in the chapter, generate concise, production-ready prompts:
+1. "framePromptTemplate" (Prompt for Generating the Frame — Still Image, 2-3 vivid sentences):
+   - Start with or explicitly include "2D animation video frame landscape" in widescreen full-bleed framing.
+   - Describe exact composition, character placement, pose, expression, clothing, background, lighting, and lock 1-to-1 to the reference 2D art style, linework, and palette.
+   - End with "No text, no captions, no watermarks."
    - Include 2-4 editable {{placeholder}} tokens (e.g. {{character_pose}}, {{lighting_accent}}, {{background_detail}}).
-2. "scenePromptTemplate" (Prompt for Generating the Scene FROM that Frame — Image-to-Video):
-   - Explicitly written to animate starting FROM the generated still frame above!
-   - Describes exact character micro-movements, camera motion ({{camera_move}}), environmental motion (leaves, water, cloth, dust motes), and timing synced to the rhyme/storyline — while keeping the 2D illustrated style intact (never morphing into 3D).
-3. "transitionPromptTemplate" (Transition Prompt to Next Frame/Subscene):
-   - Describes how the end of this animated scene transitions seamlessly into the next subscene's frame (match-cut, pan, watercolor dissolve, illustrated page turn). For the final frame, write a warm chapter-closing transition.
-4. "placeholders": JSON object mapping EVERY {{placeholder_name}} used to a vivid default value.
+2. "scenePromptTemplate" (Prompt for Generating the Scene + Transition FROM that Frame — Image-to-Video, 3-4 vivid sentences):
+   - Written explicitly to animate starting FROM the generated video frame landscape above.
+   - Describe character micro-movements, camera motion ({{camera_move}}), and environmental motion (leaves, water, wind, light) while preserving the exact 2D animation art style (never morphing into 3D) and strictly no text on the video.
+   - End with the seamless cinematic transition into the next subscene's frame (e.g. "Transition smoothly via {{transition_move}} into the next scene."). For the final frame, end with a gentle closing pull-back and soft fade out.
+3. "placeholders": JSON object mapping EVERY {{placeholder_name}} used to a vivid default value.
 
 Return ONLY valid JSON:
 {
@@ -549,13 +557,13 @@ Return ONLY valid JSON:
       "rhymeLine": "The exact rhyme line(s) or narration for this frame",
       "durationSeconds": 5,
       "cameraMovement": "e.g. Slow gentle push-in",
-      "transitionType": "e.g. Soft watercolor dissolve / Match-cut pan right",
-      "framePromptTemplate": "...",
-      "scenePromptTemplate": "Starting from this frame, ...",
-      "transitionPromptTemplate": "...",
+      "transitionType": "e.g. Soft cross-dissolve / Smooth pan right / Match-cut",
+      "framePromptTemplate": "2D animation video frame landscape ...",
+      "scenePromptTemplate": "Starting from this video frame landscape, ... Transition smoothly via ...",
       "placeholders": {
         "character_pose": "...",
-        "camera_move": "..."
+        "camera_move": "...",
+        "transition_move": "..."
       }
     }
   ]
@@ -610,10 +618,10 @@ ${storyContext}`;
     durationSeconds: Number(f.durationSeconds) || 5,
     aspectRatio: params.aspectRatio,
     cameraMovement: f.cameraMovement || "Gentle push-in",
-    transitionType: f.transitionType || "Soft watercolor dissolve",
+    transitionType: f.transitionType || "Soft cross-dissolve",
     framePromptTemplate: f.framePromptTemplate || "",
     scenePromptTemplate: f.scenePromptTemplate || "",
-    transitionPromptTemplate: f.transitionPromptTemplate || "",
+    transitionPromptTemplate: "",
     placeholders:
       f.placeholders && typeof f.placeholders === "object"
         ? (f.placeholders as Record<string, string>)
@@ -701,21 +709,21 @@ export async function polishPromptSelection(params: {
 }): Promise<string> {
   const styleHint = params.project.styleBible
     ? `Art Medium: ${params.project.styleBible.artMedium}. Style Lock: ${params.project.styleBible.styleLockPrompt}`
-    : "2D hand-illustrated children's picture book style.";
+    : "2D hand-crafted animation video frame landscape style.";
 
   const fieldLabel =
     params.fieldType === "frame"
-      ? "Frame Generation Prompt (still 2D illustration)"
-      : params.fieldType === "scene"
-      ? "Scene Generation Prompt (image-to-video animated from the frame)"
-      : "Transition Prompt (bridging to the next subscene)";
+      ? "Frame Generation Prompt (still 2D animation video frame landscape, no text)"
+      : "Scene & Transition Generation Prompt (image-to-video animated from the frame, including the closing transition, no text)";
 
-  const systemPrompt = `You are a precision prompt editor for children's picture-book adaptations ("${params.project.title}").
+  const systemPrompt = `You are a precision 2D animation video prompt editor for "${params.project.title}".
 The user highlighted a specific span of text inside a ${fieldLabel} and asked you to update or polish ONLY that highlighted span.
 Rules:
 - Return ONLY the exact replacement text for the highlighted span — no quotes, no markdown fences, no commentary, no preamble.
+- NEVER use the words "picture book", "storybook", "book page", or "page turn". Use "video frame landscape" / 2D animation video terminology instead.
+- Enforce zero text, zero captions, zero watermarks on frames or videos.
 - Preserve any {{placeholder}} tokens if they still fit, and match the grammatical flow of the surrounding prompt.
-- Stay 1-to-1 faithful to the book's style: ${styleHint}`;
+- Stay 1-to-1 faithful to the animation style: ${styleHint}`;
 
   const userPrompt = `--- FULL PROMPT CONTEXT ---
 ${params.fullPrompt}

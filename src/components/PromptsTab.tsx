@@ -33,7 +33,7 @@ interface PromptsTabProps {
   onOpenSettings: () => void;
 }
 
-type PromptField = "frame" | "scene" | "transition";
+type PromptField = "frame" | "scene";
 
 interface SelectionPolishState {
   frameId: string;
@@ -47,7 +47,7 @@ const POLISH_CHIPS = [
   "Polish & make vivid",
   "Tighter & shorter",
   "More cinematic motion",
-  "Lock 2D picture-book style",
+  "Lock 2D animation style (no text)",
 ];
 
 export default function PromptsTab({
@@ -155,9 +155,7 @@ export default function PromptsTab({
   }
 
   function getFieldTemplateKey(field: PromptField): keyof FrameBeat {
-    if (field === "frame") return "framePromptTemplate";
-    if (field === "scene") return "scenePromptTemplate";
-    return "transitionPromptTemplate";
+    return field === "frame" ? "framePromptTemplate" : "scenePromptTemplate";
   }
 
   function handleTextareaSelect(
@@ -255,17 +253,16 @@ export default function PromptsTab({
       cameraMovement: "Slow push-in",
       transitionType: "Soft dissolve",
       framePromptTemplate:
-        "2D children's picture-book illustration of {{subject_action}} in {{setting_detail}}, with {{lighting_mood}} lighting, preserving the book's exact hand-illustrated art style.",
+        "2D animation video frame landscape of {{subject_action}} in {{setting_detail}}, with {{lighting_mood}} lighting, matching the exact reference 2D animation style and color palette. Full-bleed widescreen composition, strictly no text, no captions, no watermarks.",
       scenePromptTemplate:
-        "Starting from this generated frame, animate gently in 2D picture-book style: {{camera_move}} as {{subject_action}}, with subtle ambient environmental motion while keeping every brushstroke and character design locked to the frame.",
-      transitionPromptTemplate:
-        "Soft painterly dissolve over 1.2s carrying paper grain and {{transition_bridge}} into the next subscene's frame.",
+        "Starting from this video frame landscape, animate smoothly in 2D animation style: {{camera_move}} as {{subject_action}}, with subtle ambient environmental motion and strictly no text on the video. Transition smoothly via {{transition_move}} into the next scene.",
+      transitionPromptTemplate: "",
       placeholders: {
         subject_action: "the main character smiling warmly",
         setting_detail: "a sunlit clearing",
         lighting_mood: "golden afternoon glow",
         camera_move: "slow 3% push-in",
-        transition_bridge: "drifting leaves",
+        transition_move: "soft cross-dissolve",
       },
     };
     setFramesDraft((prev) => [...prev, newBeat]);
@@ -459,8 +456,7 @@ export default function PromptsTab({
             const isCollapsed = Boolean(collapsedFrames[frame.id]);
             const placeholderKeys = extractPlaceholderKeys(
               frame.framePromptTemplate,
-              frame.scenePromptTemplate,
-              frame.transitionPromptTemplate
+              frame.scenePromptTemplate
             );
             const allKeys = Array.from(
               new Set([...placeholderKeys, ...Object.keys(frame.placeholders || {})])
@@ -473,10 +469,6 @@ export default function PromptsTab({
             const fullStyleLockedFrame = buildFullStyleLockedFramePrompt(frame, project.styleBible);
             const resolvedScene = resolvePromptTemplate(
               frame.scenePromptTemplate,
-              frame.placeholders
-            );
-            const resolvedTransition = resolvePromptTemplate(
-              frame.transitionPromptTemplate,
               frame.placeholders
             );
 
@@ -610,13 +602,13 @@ export default function PromptsTab({
                       </div>
                     )}
 
-                    {/* 3-Column Directly-Editable Fixed-Height Prompt Deck */}
-                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                    {/* 2-Column Directly-Editable Fixed-Height Prompt Deck (Frame + Scene/Transition) */}
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                       {/* 01 Frame Generation Prompt */}
                       <div className="flex flex-col rounded-xl bg-white/[0.025] p-3.5 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-1.5">
                           <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#FAFAFA]">
-                            01 · Frame Prompt
+                            01 · Frame Prompt (Video Frame Landscape)
                           </span>
                           <div className="flex items-center gap-1">
                             <button
@@ -669,16 +661,16 @@ export default function PromptsTab({
                           onSelect={(e) =>
                             handleTextareaSelect(frame.id, "frame", e.currentTarget)
                           }
-                          placeholder="Directly edit the frame generation prompt... Highlight any phrase to polish with AI."
+                          placeholder="Directly edit the video frame landscape prompt... Highlight any phrase to polish with AI."
                           className="h-44 w-full resize-none overflow-y-auto rounded-lg bg-[#0D0D10] p-3 text-[12.5px] leading-[1.6] text-[#E4E4E7] placeholder:text-[#52525B] focus:bg-[#0B0B0E] focus:outline-none"
                         />
                       </div>
 
-                      {/* 02 Scene Prompt (From This Frame) */}
+                      {/* 02 Scene & Transition Prompt (From This Frame) */}
                       <div className="flex flex-col rounded-xl bg-white/[0.025] p-3.5 space-y-2.5">
                         <div className="flex items-center justify-between gap-1.5">
                           <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-sky-400">
-                            02 · Scene From Frame
+                            02 · Scene &amp; Transition Prompt (From This Frame)
                           </span>
                           <div className="flex items-center gap-1">
                             <button
@@ -716,54 +708,7 @@ export default function PromptsTab({
                           onSelect={(e) =>
                             handleTextareaSelect(frame.id, "scene", e.currentTarget)
                           }
-                          placeholder="Directly edit the image-to-video scene prompt... Highlight any phrase to polish with AI."
-                          className="h-44 w-full resize-none overflow-y-auto rounded-lg bg-[#0D0D10] p-3 text-[12.5px] leading-[1.6] text-[#E4E4E7] placeholder:text-[#52525B] focus:bg-[#0B0B0E] focus:outline-none"
-                        />
-                      </div>
-
-                      {/* 03 Transition Prompt */}
-                      <div className="flex flex-col rounded-xl bg-white/[0.025] p-3.5 space-y-2.5">
-                        <div className="flex items-center justify-between gap-1.5">
-                          <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#A1A1AA]">
-                            03 · Transition
-                          </span>
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => openWholeBoxPolish(frame, "transition")}
-                              className="inline-flex items-center gap-1 rounded bg-sky-400/12 px-2 py-0.5 text-[10.5px] font-medium text-sky-400 transition hover:bg-sky-400/20"
-                              title="Polish this prompt with AI (or highlight any snippet)"
-                            >
-                              <Sparkles className="h-2.5 w-2.5" />
-                              AI
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => copyText(`${frame.id}-trans`, resolvedTransition)}
-                              className="inline-flex items-center gap-1 rounded bg-white/[0.05] px-2 py-0.5 text-[10.5px] font-medium text-[#A1A1AA] transition hover:bg-white/[0.1] hover:text-[#FAFAFA]"
-                            >
-                              {copiedKey === `${frame.id}-trans` ? (
-                                <Check className="h-3 w-3 text-emerald-400" />
-                              ) : (
-                                <Copy className="h-3 w-3" />
-                              )}
-                              Copy
-                            </button>
-                          </div>
-                        </div>
-
-                        <textarea
-                          value={frame.transitionPromptTemplate}
-                          onChange={(e) =>
-                            updateFrame(frame.id, (f) => ({
-                              ...f,
-                              transitionPromptTemplate: e.target.value,
-                            }))
-                          }
-                          onSelect={(e) =>
-                            handleTextareaSelect(frame.id, "transition", e.currentTarget)
-                          }
-                          placeholder="Directly edit the transition prompt... Highlight any phrase to polish with AI."
+                          placeholder="Directly edit the image-to-video scene + transition prompt... Highlight any phrase to polish with AI."
                           className="h-44 w-full resize-none overflow-y-auto rounded-lg bg-[#0D0D10] p-3 text-[12.5px] leading-[1.6] text-[#E4E4E7] placeholder:text-[#52525B] focus:bg-[#0B0B0E] focus:outline-none"
                         />
                       </div>
