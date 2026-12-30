@@ -2,8 +2,28 @@ import { NextResponse } from "next/server";
 import { getProject, mutateDb, saveUploadedPage } from "@/lib/storage";
 import { ReferencePage } from "@/lib/types";
 
+export const maxDuration = 60;
+
 const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25MB per page
 const MAX_FILES_PER_BATCH = 10;
+const IMAGE_EXT_REGEX = /\.(png|jpe?g|webp|gif|bmp|avif|jfif)$/i;
+
+function inferImageMime(fileName: string, rawType: string): string | null {
+  const t = (rawType || "").toLowerCase().trim();
+  if (t.startsWith("image/")) {
+    return t === "image/jpg" ? "image/jpeg" : t;
+  }
+  const lower = (fileName || "").toLowerCase();
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".jfif")) {
+    return "image/jpeg";
+  }
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".gif")) return "image/gif";
+  if (lower.endsWith(".avif")) return "image/avif";
+  if (lower.endsWith(".bmp")) return "image/bmp";
+  return null;
+}
 
 export async function POST(
   request: Request,
@@ -40,9 +60,10 @@ export async function POST(
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      if (!file.type.startsWith("image/")) {
+      const mimeType = inferImageMime(file.name, file.type);
+      if (!mimeType && !IMAGE_EXT_REGEX.test(file.name)) {
         return NextResponse.json(
-          { error: `"${file.name}" is not an image file.` },
+          { error: `"${file.name}" is not a supported image (PNG, JPG, JPEG, WebP).` },
           { status: 400 }
         );
       }
@@ -53,20 +74,21 @@ export async function POST(
         );
       }
 
+      const finalMime = mimeType || "image/jpeg";
       const buffer = Buffer.from(await file.arrayBuffer());
       const saved = await saveUploadedPage({
         projectId: id,
         chapterId,
         buffer,
         originalName: file.name,
-        mimeType: file.type,
+        mimeType: finalMime,
       });
 
       savedPages.push({
         id: saved.id,
         filename: saved.filename,
         originalName: file.name,
-        mimeType: file.type,
+        mimeType: finalMime,
         size: file.size,
         pageNumber: existingCount + i + 1,
         caption: "",
@@ -81,6 +103,10 @@ export async function POST(
       if (!proj) return null;
       const chap = proj.chapters.find((c) => c.id === chapterId);
       if (!chap) return null;
+      const baseNum = chap.referencePages.length;
+      savedPages.forEach((pg, idx) => {
+        pg.pageNumber = baseNum + idx + 1;
+      });
       chap.referencePages.push(...savedPages);
       chap.updatedAt = now;
       proj.updatedAt = now;

@@ -215,7 +215,8 @@ export async function saveUploadedPage(params: {
     const blob = await put(`storyframe/${relativePath}`, params.buffer, {
       access: "public",
       addRandomSuffix: false,
-      contentType: params.mimeType || "image/png",
+      allowOverwrite: true,
+      contentType: params.mimeType || "image/jpeg",
     });
     return {
       id,

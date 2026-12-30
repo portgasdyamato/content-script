@@ -30,13 +30,13 @@ export default function UploadPagesTab({
 
   async function compressImageIfNeeded(file: File): Promise<File> {
     // Keep every single upload safely below Vercel's 4.5MB serverless body limit
-    if (file.size <= 2.2 * 1024 * 1024) return file;
+    if (file.size <= 1.8 * 1024 * 1024) return file;
     return new Promise((resolve) => {
       const img = new Image();
       const objectUrl = URL.createObjectURL(file);
       img.onload = () => {
         URL.revokeObjectURL(objectUrl);
-        const maxDim = 2048;
+        const maxDim = 1800;
         const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
         const canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(img.width * scale));
@@ -51,7 +51,7 @@ export default function UploadPagesTab({
             resolve(new File([blob], nextName, { type: "image/jpeg" }));
           },
           "image/jpeg",
-          0.86
+          0.85
         );
       };
       img.onerror = () => {
@@ -62,10 +62,15 @@ export default function UploadPagesTab({
     });
   }
 
+  function isSupportedImageFile(file: File): boolean {
+    if (file.type && file.type.toLowerCase().startsWith("image/")) return true;
+    return /\.(png|jpe?g|webp|gif|bmp|avif|jfif)$/i.test(file.name || "");
+  }
+
   async function uploadFiles(fileList: FileList | File[]) {
-    const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
+    const files = Array.from(fileList).filter(isSupportedImageFile);
     if (files.length === 0) {
-      setError("Please select image files (PNG, JPG, WebP).");
+      setError("Please select image files (PNG, JPG, JPEG, WebP).");
       return;
     }
     if (files.length > 10) {
@@ -190,7 +195,7 @@ export default function UploadPagesTab({
           ref={inputRef}
           type="file"
           multiple
-          accept="image/*"
+          accept=".png,.jpg,.jpeg,.webp,.gif,image/png,image/jpeg,image/webp,image/gif"
           className="hidden"
           onChange={(e) => {
             if (e.target.files?.length) uploadFiles(e.target.files);
