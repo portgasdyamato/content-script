@@ -2,6 +2,15 @@ import { BookProject, Chapter, FrameBeat, StyleBible } from "./types";
 
 const PLACEHOLDER_REGEX = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
 
+export const MASTER_HYBRID_VISUAL_STYLE = {
+  backgroundStyle:
+    "Soft, airy hand-painted watercolor washes on subtle cold-press paper texture — pale pastel skies, misty wet-on-wet distant trees with feathered edges, rolling sage and meadow-green hills with delicate pigment blooms, loose organic wildflowers, and diffused warm daylight.",
+  characterStyle:
+    "Clean, polished 2D digital animation characters (NOT watercolor — no bleeding paint edges on characters): smooth matte soft-airbrush shading, crisp clean silhouettes with delicate muted brown outlines, appealing children's animation proportions (~1:3 head-to-body ratio), large expressive dark eyes with bright white catchlights, soft rosy cheeks, finely textured layered hair strands, and crisp clean clothing folds.",
+  integrationRule:
+    "Hybrid 2D animation look: crisp, clean soft-shaded 2D digital animation characters cleanly composited against a dreamy hand-painted watercolor landscape background. Full-bleed widescreen 2D animation video frame landscape. Strictly no text, no captions, no letters, no speech bubbles, no watermarks.",
+};
+
 export function extractPlaceholderKeys(...templates: string[]): string[] {
   const keys = new Set<string>();
   for (const tpl of templates) {
@@ -33,12 +42,13 @@ export function buildFullStyleLockedFramePrompt(
   const resolvedFrame = resolvePromptTemplate(frame.framePromptTemplate, frame.placeholders);
   const parts: string[] = [];
 
+  parts.push(
+    `HYBRID 2D ANIMATION VISUAL STYLE LOCK:\n- BACKGROUND (Watercolor): ${MASTER_HYBRID_VISUAL_STYLE.backgroundStyle}\n- CHARACTERS (Clean 2D Digital Animation, NOT Watercolor): ${MASTER_HYBRID_VISUAL_STYLE.characterStyle}\n- COMPOSITION: ${MASTER_HYBRID_VISUAL_STYLE.integrationRule}`
+  );
+
   if (styleBible) {
-    parts.push(
-      `MASTER ART STYLE LOCK (1-TO-1 WITH BOOK ILLUSTRATIONS):\n${styleBible.styleLockPrompt}`
-    );
-    if (styleBible.artMedium) {
-      parts.push(`MEDIUM & TEXTURE: ${styleBible.artMedium}. ${styleBible.lineworkAndTexture}`);
+    if (styleBible.styleLockPrompt) {
+      parts.push(`PROJECT STYLE NOTES:\n${styleBible.styleLockPrompt}`);
     }
     if (styleBible.colorPalette?.length) {
       const paletteLine = styleBible.colorPalette
@@ -59,9 +69,13 @@ export function buildFullStyleLockedFramePrompt(
   );
 
   if (styleBible?.negativeConstraints) {
-    parts.push(`AVOID: ${styleBible.negativeConstraints}`);
+    parts.push(
+      `AVOID: watercolor wash on characters, messy paint bleed on faces, ${styleBible.negativeConstraints}`
+    );
   } else {
-    parts.push("AVOID: text, letters, subtitles, captions, speech bubbles, book borders, page edges, watermarks, 3D CGI");
+    parts.push(
+      "AVOID: watercolor wash on characters, messy paint bleed on faces, text, letters, subtitles, captions, speech bubbles, book borders, page edges, watermarks, 3D CGI"
+    );
   }
 
   return parts.join("\n\n");
