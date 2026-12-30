@@ -185,7 +185,7 @@ async function callOpenRouter(params: {
         "X-Title": "Storyframe Picture Book Studio",
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(isFreeModel ? 24_000 : 50_000),
     });
     text = await response.text();
   } catch (fetchErr: any) {

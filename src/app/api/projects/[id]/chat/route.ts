@@ -4,6 +4,8 @@ import { getProject, mutateDb, readSettings } from "@/lib/storage";
 import { chatWithDirector } from "@/lib/openrouter";
 import { ChatMessage } from "@/lib/types";
 
+export const maxDuration = 60;
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }

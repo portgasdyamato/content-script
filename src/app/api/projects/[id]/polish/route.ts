@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { getProject, readSettings } from "@/lib/storage";
 import { polishPromptSelection } from "@/lib/openrouter";
 
+export const maxDuration = 60;
+
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }

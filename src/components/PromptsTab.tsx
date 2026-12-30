@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Loader2,
   Copy,
@@ -65,6 +65,7 @@ export default function PromptsTab({
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [savedToast, setSavedToast] = useState(false);
+  const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
@@ -151,8 +152,21 @@ export default function PromptsTab({
   }
 
   function updateFrame(frameId: string, updater: (f: FrameBeat) => FrameBeat) {
-    setFramesDraft((prev) => prev.map((f) => (f.id === frameId ? updater(f) : f)));
+    setFramesDraft((prev) => {
+      const next = prev.map((f) => (f.id === frameId ? updater(f) : f));
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = setTimeout(() => {
+        handleSaveFrames(next);
+      }, 1200);
+      return next;
+    });
   }
+
+  useEffect(() => {
+    return () => {
+      if (autoSaveTimerRef.current) clearTimeout(autoSaveTimerRef.current);
+    };
+  }, []);
 
   function getFieldTemplateKey(field: PromptField): keyof FrameBeat {
     return field === "frame" ? "framePromptTemplate" : "scenePromptTemplate";

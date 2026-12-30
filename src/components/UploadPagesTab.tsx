@@ -22,10 +22,45 @@ export default function UploadPagesTab({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [editingCaptions, setEditingCaptions] = useState<Record<string, string>>({});
   const [savedCaptionId, setSavedCaptionId] = useState<string | null>(null);
   const [zoomedPage, setZoomedPage] = useState<{ url: string; title: string } | null>(null);
+
+  async function compressImageIfNeeded(file: File): Promise<File> {
+    // Keep every single upload safely below Vercel's 4.5MB serverless body limit
+    if (file.size <= 2.2 * 1024 * 1024) return file;
+    return new Promise((resolve) => {
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const maxDim = 2048;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(file);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (blob) => {
+            if (!blob) return resolve(file);
+            const nextName = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+            resolve(new File([blob], nextName, { type: "image/jpeg" }));
+          },
+          "image/jpeg",
+          0.86
+        );
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+      img.src = objectUrl;
+    });
+  }
 
   async function uploadFiles(fileList: FileList | File[]) {
     const files = Array.from(fileList).filter((f) => f.type.startsWith("image/"));
@@ -40,22 +75,36 @@ export default function UploadPagesTab({
     setUploading(true);
     setError(null);
     try {
-      const formData = new FormData();
-      formData.append("uploadedBy", memberName || "Team Member");
-      for (const f of files) {
-        formData.append("files", f);
+      for (let i = 0; i < files.length; i++) {
+        setUploadProgress(`Uploading page ${i + 1} of ${files.length}...`);
+        const prepared = await compressImageIfNeeded(files[i]);
+        const formData = new FormData();
+        formData.append("uploadedBy", memberName || "Team Member");
+        formData.append("files", prepared);
+
+        const res = await fetch(
+          `/api/projects/${project.id}/chapters/${chapter.id}/upload`,
+          { method: "POST", body: formData }
+        );
+        const text = await res.text();
+        let data: any;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error(
+            res.status === 413
+              ? `"${files[i].name}" is too large for upload.`
+              : `Upload failed (${res.status}): ${text.slice(0, 120)}`
+          );
+        }
+        if (!res.ok) throw new Error(data.error || "Upload failed");
+        onProjectUpdated(data.project);
       }
-      const res = await fetch(
-        `/api/projects/${project.id}/chapters/${chapter.id}/upload`,
-        { method: "POST", body: formData }
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Upload failed");
-      onProjectUpdated(data.project);
     } catch (err: any) {
       setError(err?.message || "Upload failed");
     } finally {
       setUploading(false);
+      setUploadProgress("");
       if (inputRef.current) inputRef.current.value = "";
     }
   }
@@ -155,7 +204,7 @@ export default function UploadPagesTab({
           )}
         </div>
         <p className="text-sm font-medium text-[#FAFAFA]">
-          {uploading ? "Uploading pages..." : "Drop book pages here, or click to browse"}
+          {uploading ? uploadProgress || "Uploading pages..." : "Drop book pages here, or click to browse"}
         </p>
         <p className="mt-1 text-xs text-[#71717A]">
           PNG, JPG, WebP · Tagged as{" "}

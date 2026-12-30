@@ -2,7 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import crypto from "node:crypto";
-import { del, get, put } from "@vercel/blob";
+import { del, list, put } from "@vercel/blob";
 import {
   AppSettings,
   BookProject,
@@ -14,8 +14,8 @@ import {
 
 const USE_BLOB = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 
-const BLOB_DB_KEY = "storyframe/db.json";
-const BLOB_SETTINGS_KEY = "storyframe/settings.json";
+const BLOB_DB_PREFIX = "storyframe/db/v-";
+const BLOB_SETTINGS_PREFIX = "storyframe/settings/v-";
 
 const DATA_DIR =
   process.env.VERCEL === "1"
@@ -38,30 +38,52 @@ async function atomicWriteJson(filePath: string, data: unknown) {
   await fs.rename(tmpPath, filePath);
 }
 
-async function readBlobJson<T>(pathname: string): Promise<T | null> {
+/**
+ * Strongly-consistent JSON reads on Vercel Blob:
+ * Instead of overwriting a single cached URL, every write creates a unique immutable
+ * timestamped blob (`v-<paddedTimestamp>-<rand>.json`), and reads use `list()` (which
+ * hits the Blob index directly with zero CDN staleness) to fetch the latest immutable URL.
+ */
+async function readLatestBlobJson<T>(prefix: string): Promise<T | null> {
   try {
-    const res = await get(pathname, { access: "public", useCache: false });
-    if (!res || res.statusCode !== 200 || !res.stream) return null;
-    const text = await new Response(res.stream).text();
-    return JSON.parse(text) as T;
+    const { blobs } = await list({ prefix, limit: 25 });
+    if (!blobs || blobs.length === 0) return null;
+    // Sort lexicographically descending by pathname (zero-padded timestamp ensures exact newest-first order)
+    const sorted = [...blobs].sort((a, b) => b.pathname.localeCompare(a.pathname));
+    const latest = sorted[0];
+    const res = await fetch(latest.url, { cache: "no-store" });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
   } catch {
     return null;
   }
 }
 
-async function writeBlobJson(pathname: string, data: unknown): Promise<void> {
+async function writeVersionedBlobJson(prefix: string, data: unknown): Promise<void> {
+  const ts = String(Date.now()).padStart(15, "0");
+  const rand = crypto.randomBytes(4).toString("hex");
+  const pathname = `${prefix}${ts}-${rand}.json`;
+
   await put(pathname, JSON.stringify(data, null, 2), {
     access: "public",
     addRandomSuffix: false,
-    allowOverwrite: true,
     contentType: "application/json",
-    cacheControlMaxAge: 0,
   });
+
+  // Prune older snapshots (keep latest 4) without blocking the response
+  list({ prefix, limit: 30 })
+    .then(({ blobs }) => {
+      if (blobs.length <= 4) return;
+      const sorted = [...blobs].sort((a, b) => b.pathname.localeCompare(a.pathname));
+      const toDelete = sorted.slice(4).map((b) => b.url);
+      if (toDelete.length > 0) return del(toDelete);
+    })
+    .catch(() => {});
 }
 
 export async function readDb(): Promise<DatabaseSchema> {
   if (USE_BLOB) {
-    const parsed = await readBlobJson<DatabaseSchema>(BLOB_DB_KEY);
+    const parsed = await readLatestBlobJson<DatabaseSchema>(BLOB_DB_PREFIX);
     if (!parsed || !Array.isArray(parsed.projects)) {
       return { projects: [] };
     }
@@ -86,7 +108,7 @@ export async function mutateDb<T>(mutator: (db: DatabaseSchema) => T | Promise<T
     const db = await readDb();
     const result = await mutator(db);
     if (USE_BLOB) {
-      await writeBlobJson(BLOB_DB_KEY, db);
+      await writeVersionedBlobJson(BLOB_DB_PREFIX, db);
     } else {
       await atomicWriteJson(DB_PATH, db);
     }
@@ -117,7 +139,7 @@ export async function readSettings(): Promise<AppSettings> {
 
   let parsed: Partial<AppSettings> | null = null;
   if (USE_BLOB) {
-    parsed = await readBlobJson<Partial<AppSettings>>(BLOB_SETTINGS_KEY);
+    parsed = await readLatestBlobJson<Partial<AppSettings>>(BLOB_SETTINGS_PREFIX);
   } else {
     await ensureDir(DATA_DIR);
     try {
@@ -147,7 +169,7 @@ export async function saveSettings(partial: Partial<AppSettings>): Promise<Publi
     defaultAspectRatio: partial.defaultAspectRatio?.trim() || current.defaultAspectRatio,
   };
   if (USE_BLOB) {
-    await writeBlobJson(BLOB_SETTINGS_KEY, next);
+    await writeVersionedBlobJson(BLOB_SETTINGS_PREFIX, next);
   } else {
     await atomicWriteJson(SETTINGS_PATH, next);
   }
@@ -206,7 +228,7 @@ export async function saveUploadedPage(params: {
 
 export async function readAssetAsDataUrl(assetUrl: string): Promise<string> {
   if (assetUrl.startsWith("http://") || assetUrl.startsWith("https://")) {
-    const res = await fetch(assetUrl);
+    const res = await fetch(assetUrl, { cache: "no-store" });
     if (!res.ok) {
       throw new Error(`Failed to fetch reference page (${res.status})`);
     }
